@@ -1,1 +1,238 @@
-# whytrlcode
+# WHYTRL Code
+
+**A WHYTRL product** — a code editor that runs in your browser, built by
+WHYTRL (Why Technology And Research Labs).
+
+WHYTRL Code brings the familiar editor experience — file explorer, tabs,
+syntax highlighting, search, terminal, live preview — to a lightweight web
+app. Open it, start writing code, and keep your work saved on your device.
+No installation is required to use the editor itself; this repository holds
+its standalone codebase (Next.js 15 + TypeScript + React 19, with no other
+runtime dependencies).
+
+Current version: **2.0**
+
+## Features
+
+### Editing
+
+- Syntax highlighting with line numbers and a minimap
+- Auto-indent and bracket auto-close
+- Autocomplete with built-in snippets (for example `clg`, `fn`, `for`,
+  `html5`, `flex`, `def`)
+- Command palette (**Ctrl+K**) and go to line
+- Line operations: move, duplicate, and delete lines
+- Editor settings (font size, tab size, word wrap, minimap, line numbers)
+- Zen mode for distraction-free writing
+- Outline view showing functions, classes, headings, and ids in the open file
+- Problems panel with lightweight checks (TODO/FIXME markers, bracket
+  balance, JavaScript syntax, trailing whitespace)
+
+### Files and workspace
+
+- File explorer: create, rename, delete, upload, and download files
+- Tabs, restored automatically when you come back
+- Search & replace across all files, with regex and case-sensitive options
+- Auto-save to browser localStorage
+- Version history: take snapshots, restore them, and view line diffs
+- Export the whole workspace as a ZIP file
+- A starter project to begin with: `index.html`, `style.css`, `script.js`,
+  `src/main.py`, `src/main.cpp`, and `README.md`
+
+### Run and preview
+
+- Run JavaScript in-page, with output in the Output panel
+- HTML and Markdown preview, with linked CSS/JS applied
+- Split live preview beside the editor
+
+### Terminal
+
+An integrated terminal with workspace commands:
+
+```
+ls [folder]      list files
+cat <file>       print a file
+open <file>      open a file in the editor
+run <file>       run a JavaScript file (Output panel)
+touch <file>     create an empty file
+mkdir <folder>   create a folder
+theme <name>     switch theme
+export           download the workspace as ZIP
+clear            clear the terminal
+help             show help
+```
+
+### Themes
+
+Five built-in themes: **Midnight**, **Nebula**, **Solarized**, **Ember**,
+and **Daylight**.
+
+### WHYTRL AI Assistant
+
+An assistant panel that works in বাংলা and English, with actions to
+**explain**, **fix**, **complete**, **document**, and **generate** code.
+Results can be inserted, appended, or used to replace the current file.
+
+The assistant is honest about how it answers:
+
+- **Local mode (default):** if no AI provider key is configured, the
+  assistant uses WHYTRL Code's built-in analysis and clearly labels every
+  answer as local mode. No AI call is made or faked.
+- **AI mode:** set `WHYTRL_AI_API_KEY` in `.env.local` (see below) to
+  connect an OpenAI-compatible provider. Requests go through the server
+  route `/api/assistant`; the key stays on the server and is never exposed
+  to the browser.
+
+## Quick start
+
+Requires Node.js 20 or newer.
+
+```bash
+npm install
+npm run dev
+```
+
+Then open <http://localhost:3000> in your browser.
+
+## Scripts
+
+| Script              | What it does                          |
+| ------------------- | ------------------------------------- |
+| `npm run dev`       | Start the development server          |
+| `npm run build`     | Build for production                  |
+| `npm run start`     | Start the production server           |
+| `npm run lint`      | Run ESLint                            |
+| `npm run typecheck` | Type-check with TypeScript (`tsc`)    |
+| `npm test`          | Run the test suite (Vitest)           |
+
+## Environment variables
+
+All environment variables are optional. Copy `.env.example` to `.env.local`
+and fill in only what you need. Never commit real keys.
+
+| Variable              | Purpose                                                       |
+| --------------------- | ------------------------------------------------------------- |
+| `WHYTRL_AI_API_KEY`   | API key for the WHYTRL AI Assistant (OpenAI-compatible). Without it, the assistant runs in local mode. |
+| `WHYTRL_AI_BASE_URL`  | Provider base URL. Defaults to `https://api.openai.com/v1`.  |
+| `WHYTRL_AI_MODEL`     | Model name. Defaults to `gpt-4o-mini`.                        |
+
+## Deployment
+
+WHYTRL Code is a standard Next.js app and is ready to deploy on Vercel (or
+any host that runs Next.js): import the repository, set the environment
+variables above if you want AI mode, and deploy. It is **not yet deployed**
+to a public URL — there is no public link at this time.
+
+## Project structure
+
+```
+whytrl-code/
+├── docs/               Architecture and roadmap documentation
+├── src/
+│   ├── app/            Next.js App Router pages and API routes
+│   │   └── api/
+│   │       └── assistant/   Server route for the AI Assistant
+│   ├── components/     Editor UI components
+│   ├── data/           Starter project content
+│   ├── lib/            Pure logic modules (see docs/architecture.md)
+│   └── styles/         Global styles and themes
+├── tests/              Vitest test suite
+├── .env.example        Optional environment variables
+└── package.json
+```
+
+See [docs/architecture.md](docs/architecture.md) for how the code is
+organized and [docs/roadmap.md](docs/roadmap.md) for what is planned next.
+
+## Honest limitations
+
+- **Python and C++ are edit-only in the browser.** You can write and save
+  them, but to run them, download the file and run it on your own machine.
+  JavaScript runs in-page.
+- **Files live in your browser.** Work is saved in localStorage on one
+  device. There is no account or cloud sync yet, so clearing browser data
+  removes your workspace — export a ZIP to keep a copy.
+- **The terminal is workspace-only.** It understands the commands listed
+  above and works on your editor files; it is not a system shell and cannot
+  run programs on your computer.
+- **JavaScript runs in the page.** The Run button executes your own code in
+  your own browser tab, with console output captured in the Output panel.
+
+## The WHYTRL family
+
+WHYTRL Code is one product of WHYTRL (Why Technology And Research Labs),
+alongside:
+
+- **Cyberlocked** — an advanced security platform
+- **FIDARAR AI**
+- **FIDARAR Business** — a business communication platform
+- **URDHO** — partner
+
+## Contact
+
+Email: [officialwhytrl@gmail.com](mailto:officialwhytrl@gmail.com)
+
+---
+
+## বাংলা সারসংক্ষেপ
+
+**WHYTRL Code** হলো WHYTRL (Why Technology And Research Labs)-এর একটি
+প্রোডাক্ট — ব্রাউজারেই চলা একটি কোড এডিটর। এই রিপোজিটরিতে এর স্বতন্ত্র
+কোডবেস আছে (Next.js 15 + TypeScript + React 19, অন্য কোনো runtime
+dependency নেই)। বর্তমান সংস্করণ: **2.0**।
+
+### যা যা আছে
+
+- ফাইল এক্সপ্লোরার (তৈরি, নাম বদল, মুছে ফেলা, আপলোড, ডাউনলোড) এবং
+  অটো-রিস্টোরসহ ট্যাব
+- সিনট্যাক্স হাইলাইটিং, লাইন নম্বর, মিনিম্যাপ, অটো-ইন্ডেন্ট, ব্র্যাকেট
+  অটো-ক্লোজ, অটোকমপ্লিট ও স্নিপেট
+- সব ফাইলে সার্চ ও রিপ্লেস (regex ও case-sensitive সহ), কমান্ড প্যালেট
+  (**Ctrl+K**), go to line, লাইন move/duplicate/delete
+- ৫টি থিম: Midnight, Nebula, Solarized, Ember, Daylight; সেটিংস ও zen mode
+- Outline ভিউ, Problems প্যানেল, split live preview
+- ইন্টিগ্রেটেড টার্মিনাল (`ls`, `cat`, `open`, `run`, `touch`, `mkdir`,
+  `theme`, `export`, `help`, `clear`)
+- JavaScript চালিয়ে Output প্যানেলে ফলাফল; linked CSS/JS সহ HTML/Markdown
+  প্রিভিউ
+- ভার্সন হিস্ট্রি (snapshot, restore, diff), পুরো ওয়ার্কস্পেস ZIP এক্সপোর্ট,
+  ব্রাউজার localStorage-এ অটো-সেভ
+- স্টার্টার প্রজেক্ট: `index.html`, `style.css`, `script.js`,
+  `src/main.py`, `src/main.cpp`, `README.md`
+- **WHYTRL AI Assistant** — বাংলা ও English-এ explain, fix, complete,
+  document, generate; ফলাফল insert/append/replace করা যায়। কোনো AI key
+  সেট না থাকলে এটি স্পষ্টভাবে লেবেল করা **local mode**-এ চলে (built-in
+  বিশ্লেষণ, কোনো ভুয়া AI উত্তর নয়)। `.env.local`-এ `WHYTRL_AI_API_KEY`
+  দিলে OpenAI-compatible provider দিয়ে আসল AI চালু হয়; key কখনো
+  ব্রাউজারে যায় না, অনুরোধ যায় সার্ভার রুট `/api/assistant` দিয়ে।
+
+### শুরু করা
+
+Node.js 20 বা তার বেশি লাগবে।
+
+```bash
+npm install
+npm run dev
+```
+
+তারপর ব্রাউজারে <http://localhost:3000> খুলুন। অন্য স্ক্রিপ্ট:
+`npm run build`, `npm run start`, `npm run lint`, `npm run typecheck`,
+`npm test`।
+
+### সীমাবদ্ধতা (সৎভাবে)
+
+- Python ও C++ ব্রাউজারে শুধু লেখা যায়; চালাতে ফাইল ডাউনলোড করে নিজের
+  কম্পিউটারে চালাতে হবে। JavaScript পেজের ভেতরেই চলে।
+- ফাইল থাকে আপনার ব্রাউজারের localStorage-এ, একটি ডিভাইসে। এখনো কোনো
+  অ্যাকাউন্ট বা cloud sync নেই — কপি রাখতে ZIP এক্সপোর্ট করুন।
+- টার্মিনাল শুধু ওয়ার্কস্পেসের কমান্ড বোঝে; এটি সিস্টেম শেল নয়।
+- অ্যাপটি Vercel-এ deploy করার জন্য প্রস্তুত, তবে এখনো কোথাও public
+  ভাবে deploy করা হয়নি — কোনো public link নেই।
+
+### WHYTRL পরিবার ও যোগাযোগ
+
+WHYTRL-এর অন্য প্রোডাক্ট: **Cyberlocked** (advanced security platform),
+**FIDARAR AI**, **FIDARAR Business** (business communication platform),
+এবং পার্টনার **URDHO**।
+
+ইমেইল: [officialwhytrl@gmail.com](mailto:officialwhytrl@gmail.com)

@@ -1,0 +1,239 @@
+# WHYTRL Code — Architecture
+
+WHYTRL Code is a browser-based code editor, a product of WHYTRL (Why
+Technology And Research Labs). This document describes how the standalone
+codebase in this repository is organized, how data flows through it, and
+how to extend it.
+
+Stack: **Next.js 15** (App Router) + **TypeScript** + **React 19**. There
+are no other runtime dependencies — syntax highlighting, search, the
+terminal, diffing, and even ZIP export are implemented in this repository.
+That keeps the app small, auditable, and free of supply-chain surprises.
+
+## Layers
+
+```
+┌─────────────────────────────────────────────────────────┐
+│  src/app            Routes: editor page, /api/assistant │
+├─────────────────────────────────────────────────────────┤
+│  src/components     Editor UI (React client components) │
+├─────────────────────────────────────────────────────────┤
+│  src/lib            Pure logic modules (no React)       │
+├─────────────────────────────────────────────────────────┤
+│  src/data           Starter project content             │
+│  src/styles         Global styles, theme variables      │
+├─────────────────────────────────────────────────────────┤
+│  Browser storage    localStorage (files, tabs, settings,│
+│                     snapshots) — see Persistence        │
+└─────────────────────────────────────────────────────────┘
+```
+
+The important rule: **`src/lib` modules are pure**. They take plain data
+(workspace nodes, strings, options) and return plain data. They do not
+import React, touch the DOM (except where noted), or read global state.
+That is what makes them directly unit-testable with Vitest (`tests/`), and
+it is why the same logic could later be reused by a desktop or mobile
+shell without rewriting the editor's brain.
+
+## App routes (`src/app`)
+
+- The editor page is a client component tree rooted in the App Router. The
+  page itself is a thin shell; the editor UI lives in `src/components`.
+- `src/app/api/assistant/` is the only server route. It receives assistant
+  requests from the browser, and — only when `WHYTRL_AI_API_KEY` is set in
+  the server environment — forwards them to an OpenAI-compatible provider.
+  See "Assistant route security" below.
+
+## Components (`src/components`)
+
+React components for the editor surface: file explorer, tab bar, code
+editor (highlighted layer + input), minimap, search panel, command
+palette, outline, problems panel, terminal, output panel, preview,
+settings, version history, and the AI Assistant panel. Components hold
+*view* state (what is open, what is focused) and call `src/lib` functions
+for every *domain* operation (creating files, searching, running,
+exporting). If a component needs to know how something works rather than
+how it looks, that logic belongs in `src/lib`.
+
+## Pure lib modules (`src/lib`)
+
+| Module            | Responsibility                                                                 |
+| ----------------- | ------------------------------------------------------------------------------ |
+| `types.ts`        | Shared types: `WorkspaceNode` (file/folder with POSIX-style path), `Snapshot`, `EditorSettings`, themes (`ThemeId`, `THEMES`), and path/language helpers (`extensionOf`, `languageOf`, `baseName`, `parentPath`, `newId`). |
+| `fileTree.ts`     | Workspace file operations over a flat node list: path normalization, lookup, create file/folder (auto-creating ancestor folders), rename, delete. |
+| `highlight.ts`    | Dependency-free syntax highlighter producing HTML with `tok-*` classes. Input is always escaped first (see "Highlighting safety"). |
+| `completions.ts`  | Autocomplete data: per-language keywords, snippets, and symbols from the current file, matched against the word being typed. |
+| `search.ts`       | Search & replace across the workspace, with case-sensitive and regex options. Invalid regexes return no matches instead of throwing. |
+| `outline.ts`      | Extracts symbols (functions, classes, headings, element ids, variables) with 1-based line numbers for the Outline view. |
+| `problems.ts`     | Lightweight, honest checks: TODO/FIXME markers, bracket balance, JavaScript syntax, trailing whitespace. It reports only what it actually checked. |
+| `run.ts`          | Runs the user's own JavaScript in-page with a captured console, returning output lines and errors for the Output panel. Also builds the HTML/Markdown preview document with linked CSS/JS inlined. |
+| `terminal.ts`     | Parses and executes workspace terminal commands (`ls`, `cat`, `open`, `run`, `touch`, `mkdir`, `theme`, `export`, `help`, `clear`) and returns output lines plus *actions* for the UI to perform. See "Terminal safety". |
+| `diff.ts`         | Line diff (LCS) between two versions of a file, capped so very large files degrade gracefully instead of hanging. |
+| `zip.ts`          | Minimal ZIP writer (STORE method, no compression) with its own CRC-32, so workspace export needs no third-party dependency. See "ZIP writer". |
+| `storage.ts`      | localStorage persistence helpers (namespaced keys, JSON load/save with safe fallbacks). See "Persistence". |
+| `assistant.ts`    | WHYTRL AI Assistant logic: action/language types, the local-mode analyzer (built-in heuristics in বাংলা and English), and request/response shaping shared by the panel and the server route. |
+
+`src/data/starter.ts` holds the starter project every new workspace begins
+with (`index.html`, `style.css`, `script.js`, `src/main.py`,
+`src/main.cpp`, `README.md`) as plain `WorkspaceNode` data.
+
+## Data flow
+
+The workspace is a **flat list of nodes**, not a nested tree:
+
+```ts
+interface WorkspaceNode {
+  id: string;
+  path: string;          // POSIX-style, e.g. "src/main.py"
+  type: "file" | "folder";
+  content?: string;      // files only
+}
+```
+
+Folders are implied by paths and also exist as explicit nodes so empty
+folders can be shown. Every operation (create, rename, delete, edit,
+search, replace, snapshot, export) is a pure transformation from one node
+list to the next, which keeps undo-like features (snapshots, diffs) and
+testing simple.
+
+Typical flow for an edit:
+
+1. The user types in the editor component.
+2. The component updates the open file's `content` in workspace state.
+3. Derived views recompute from the node list: highlighting
+   (`highlight.ts`), outline (`outline.ts`), problems (`problems.ts`),
+   minimap, and split preview (`run.ts`).
+4. State auto-saves through `storage.ts` to localStorage.
+5. Open tabs are part of the saved state, so they restore on reload.
+
+Actions that need the outside world are modeled as data first: the
+terminal returns `TerminalAction`s (`open`, `run`, `theme`, `export`,
+`clear`, `nodes`) that the UI then performs; the assistant returns text
+plus optional code that the user explicitly inserts, appends, or uses to
+replace — nothing is applied to files automatically.
+
+## Persistence
+
+Files, open tabs, settings, theme, and version-history snapshots are saved
+in the browser's **localStorage** under a `whytrl-code:` key prefix
+(`storage.ts`). Saves are best-effort: if storage is full or unavailable,
+editing continues in memory rather than crashing.
+
+Consequences, stated plainly:
+
+- Work persists on **one device, in one browser**. There is no account or
+  cloud sync yet.
+- Clearing browser site data deletes the workspace. ZIP export is the
+  backup path.
+- `storage.ts` is the single seam for persistence: a future account/cloud
+  sync can replace this module without touching the UI or the other lib
+  modules.
+
+## Assistant route security
+
+The WHYTRL AI Assistant has two modes, and the UI always labels which one
+answered:
+
+- **Local mode** (no key configured): `assistant.ts` analyzes the file with
+  built-in heuristics (language, outline symbols, problems) and answers in
+  বাংলা or English. Every answer carries a clear local-mode note. No AI
+  call is made, and none is faked.
+- **AI mode** (`WHYTRL_AI_API_KEY` set): the browser sends the request to
+  the server route `POST /api/assistant`. The route reads the key from the
+  server environment, calls the configured OpenAI-compatible provider
+  (`WHYTRL_AI_BASE_URL`, `WHYTRL_AI_MODEL`), and returns the result.
+
+Security properties:
+
+- The API key exists **only** in the server environment (`.env.local` or
+  the host's environment settings). It is never sent to, or readable by,
+  the browser; no `NEXT_PUBLIC_` variable carries it.
+- The browser never talks to the AI provider directly, so provider
+  credentials and provider choice stay server-side.
+- If the provider call fails, the route falls back to a local-mode answer
+  labeled as such, rather than inventing an AI response.
+- Assistant output is treated as text/code for the user to review.
+  Insert/append/replace happens only on an explicit user click.
+
+## ZIP writer
+
+`zip.ts` writes a valid ZIP archive using the STORE method (entries are
+stored uncompressed) with a table-driven CRC-32 implementation. It exists
+so workspace export needs no third-party dependency. Trade-off: exported
+archives are larger than compressed ones, in exchange for a tiny,
+auditable writer. Any standard unzip tool can read the result.
+
+## Highlighting safety (XSS)
+
+File contents are untrusted input — a user can open or paste anything. The
+highlighter therefore **escapes the entire input first** (`&`, `<`, `>`,
+`"`) and only then wraps tokens in `<span class="tok-…">` elements it
+generates itself. Markup inside a file can never become markup in the
+page. The same escaping is reused when building preview/output HTML in
+`run.ts`. The HTML preview itself renders the user's own page (that is its
+purpose) in a preview frame, separate from the editor chrome.
+
+## Terminal safety
+
+The integrated terminal is **not a shell**. `terminal.ts` parses a fixed
+allow-list of workspace commands and operates only on the in-memory node
+list:
+
+- It cannot run programs, read the user's disk, or reach the network.
+- `run <file>` runs JavaScript through the same in-page runner as the Run
+  button, in the user's own tab.
+- Unknown commands return a helpful error listing `help`; there is no
+  pass-through to any system command.
+- File-creating commands (`touch`, `mkdir`) go through `fileTree.ts`, so
+  paths are normalized the same way as everywhere else.
+
+Similarly, JavaScript execution (`run.ts`) runs code the user wrote, in
+their own browser tab, with a captured console — the same trust level as
+opening the file locally. It has no server access. Python and C++ files
+are edit-only in the browser; running them requires downloading the file.
+
+## How to extend
+
+### Add a theme
+
+1. Add the theme id to `ThemeId` and an entry to `THEMES` in
+   `src/lib/types.ts` (id + display name).
+2. Define its colors as CSS variables in `src/styles`, keyed by the theme
+   id, covering editor background/foreground, chrome, and the `tok-*`
+   syntax colors.
+3. The settings picker and the terminal `theme` command read from
+   `THEMES`, so they pick the new theme up automatically.
+
+### Add a language
+
+1. Map the file extension to a language name in `languageOf`
+   (`src/lib/types.ts`).
+2. Add keywords to `KEYWORDS` in `src/lib/highlight.ts` (or a dedicated
+   tokenizer branch if the language needs more than keyword highlighting).
+3. Optionally add snippets/keywords in `src/lib/completions.ts`, symbol
+   extraction in `src/lib/outline.ts`, and checks in
+   `src/lib/problems.ts`. Each is independent — a language can start with
+   highlighting only.
+
+### Add a terminal command
+
+1. Add the command to the parser in `src/lib/terminal.ts` and document it
+   in `TERMINAL_HELP`.
+2. If the command only reads or transforms the node list, return output
+   lines (and a `nodes` action when the workspace changes). If it needs
+   the UI (open a file, switch theme, download), add a `TerminalAction`
+   variant and handle it in the terminal component.
+3. Keep the allow-list principle: workspace operations only, never a
+   system pass-through.
+
+### Add a command-palette command
+
+Register the command (id, title, handler) in the palette's command list in
+`src/components`, with the handler calling the same lib functions the UI
+buttons use, so behavior stays identical across entry points.
+
+### Tests
+
+Pure lib modules are covered by Vitest in `tests/`. When you add or change
+lib logic, add a test beside the existing ones and run `npm test`,
+`npm run typecheck`, and `npm run lint` before committing.

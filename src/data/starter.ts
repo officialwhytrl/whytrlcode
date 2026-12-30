@@ -1,0 +1,117 @@
+import type { WorkspaceNode } from "@/lib/types";
+
+/** The starter project every new workspace begins with. */
+export function starterNodes(): WorkspaceNode[] {
+  return [
+    { id: "f-index", path: "index.html", type: "file", content: INDEX_HTML },
+    { id: "f-style", path: "style.css", type: "file", content: STYLE_CSS },
+    { id: "f-script", path: "script.js", type: "file", content: SCRIPT_JS },
+    { id: "d-src", path: "src", type: "folder" },
+    { id: "f-main-py", path: "src/main.py", type: "file", content: MAIN_PY },
+    { id: "f-main-cpp", path: "src/main.cpp", type: "file", content: MAIN_CPP },
+    { id: "f-readme", path: "README.md", type: "file", content: README_MD },
+  ];
+}
+
+const INDEX_HTML = `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>My WHYTRL Project</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <main class="hero">
+    <h1>Hello from WHYTRL Code</h1>
+    <p>Edit this page, then press Preview to see it live.</p>
+    <button id="greetBtn">Say hello</button>
+    <p id="message"></p>
+  </main>
+  <script src="script.js"></script>
+</body>
+</html>
+`;
+
+const STYLE_CSS = `body {
+  margin: 0;
+  font-family: system-ui, sans-serif;
+  background: #0b1220;
+  color: #e6edf7;
+}
+
+.hero {
+  max-width: 640px;
+  margin: 12vh auto;
+  padding: 2rem;
+  text-align: center;
+}
+
+button {
+  background: #2563eb;
+  color: white;
+  border: 0;
+  border-radius: 8px;
+  padding: 0.6rem 1.2rem;
+  cursor: pointer;
+}
+`;
+
+const SCRIPT_JS = `// Press Run to execute this file in the Output panel.
+
+function greet(name) {
+  return "Hello, " + name + "!";
+}
+
+const answer = 6 * 7;
+console.log(greet("WHYTRL"));
+console.log("The answer is", answer);
+
+if (typeof document !== "undefined") {
+  const btn = document.getElementById("greetBtn");
+  const message = document.getElementById("message");
+  if (btn && message) {
+    btn.addEventListener("click", () => {
+      message.textContent = greet("world");
+    });
+  }
+}
+`;
+
+const MAIN_PY = `# Python files can be edited here.
+# To run this file, download it and run: python main.py
+
+
+def greet(name: str) -> str:
+    return f"Hello, {name}!"
+
+
+if __name__ == "__main__":
+    print(greet("WHYTRL"))
+`;
+
+const MAIN_CPP = `// C++ files can be edited here.
+// To run this file, download it and compile: g++ main.cpp -o main && ./main
+
+#include <iostream>
+#include <string>
+
+std::string greet(const std::string& name) {
+    return "Hello, " + name + "!";
+}
+
+int main() {
+    std::cout << greet("WHYTRL") << std::endl;
+    return 0;
+}
+`;
+
+const README_MD = `# My WHYTRL Project
+
+Welcome to **WHYTRL Code** — a code editor by WHYTRL.
+
+- Press **Ctrl+K** for the command palette
+- Run JavaScript with the **Run** button
+- Preview HTML/Markdown with **Preview**
+- Python/C++: download the file to run it on your computer
+`;
