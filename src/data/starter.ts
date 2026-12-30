@@ -10,6 +10,10 @@ export function starterNodes(): WorkspaceNode[] {
     { id: "f-main-py", path: "src/main.py", type: "file", content: MAIN_PY },
     { id: "f-main-cpp", path: "src/main.cpp", type: "file", content: MAIN_CPP },
     { id: "f-readme", path: "README.md", type: "file", content: README_MD },
+    { id: "f-pkg", path: "package.json", type: "file", content: PACKAGE_JSON },
+    { id: "f-test", path: "script.test.js", type: "file", content: SCRIPT_TEST },
+    { id: "f-data-json", path: "data.json", type: "file", content: DATA_JSON },
+    { id: "f-data-csv", path: "data.csv", type: "file", content: DATA_CSV },
   ];
 }
 
@@ -110,8 +114,58 @@ const README_MD = `# My WHYTRL Project
 
 Welcome to **WHYTRL Code** — a code editor by WHYTRL.
 
-- Press **Ctrl+K** for the command palette
+- Press **Ctrl+Shift+P** for the command palette, **Ctrl+K** for inline edit
 - Run JavaScript with the **Run** button
 - Preview HTML/Markdown with **Preview**
 - Python/C++: download the file to run it on your computer
+`;
+
+const PACKAGE_JSON = `{
+  "name": "my-whytrl-project",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "start": "run script.js",
+    "test": "run-tests",
+    "files": "ls"
+  }
+}
+`;
+
+const SCRIPT_TEST = `// Example tests — open the Tests panel (🧪) and press "Run all".
+// WHYTRL Code test runner: test(name, fn) + expect(value).toBe(...)
+
+function greet(name) {
+  return "Hello, " + name + "!";
+}
+
+test("greet says hello", () => {
+  expect(greet("WHYTRL")).toBe("Hello, WHYTRL!");
+});
+
+test("the answer is 42", () => {
+  expect(6 * 7).toBe(42);
+});
+
+test("arrays contain items", () => {
+  expect(["why", "how"]).toContain("why");
+});
+`;
+
+const DATA_JSON = `{
+  "product": "WHYTRL Code",
+  "version": "3.0.0",
+  "family": ["Cyberlocked", "FIDARAR AI", "FIDARAR Business"],
+  "features": {
+    "agentModes": ["Ask", "Plan", "Agent"],
+    "debugger": true,
+    "sourceControl": "local"
+  }
+}
+`;
+
+const DATA_CSV = `name,role,city
+WHYTRL,Technology,Dhaka
+Cyberlocked,Security,Dhaka
+FIDARAR AI,Artificial Intelligence,Dhaka
 `;

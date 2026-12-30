@@ -10,7 +10,7 @@ No installation is required to use the editor itself; this repository holds
 its standalone codebase (Next.js 15 + TypeScript + React 19, with no other
 runtime dependencies).
 
-Current version: **2.0**
+Current version: **3.0**
 
 ## Features
 
@@ -20,13 +20,22 @@ Current version: **2.0**
 - Auto-indent and bracket auto-close
 - Autocomplete with built-in snippets (for example `clg`, `fn`, `for`,
   `html5`, `flex`, `def`)
-- Command palette (**Ctrl+K**) and go to line
+- Command palette (**Ctrl+Shift+P**), inline edit (**Ctrl+K** on a selection), and go to line
 - Line operations: move, duplicate, and delete lines
 - Editor settings (font size, tab size, word wrap, minimap, line numbers)
 - Zen mode for distraction-free writing
-- Outline view showing functions, classes, headings, and ids in the open file
+- Outline view, breadcrumbs with the symbol at the cursor, and sticky
+  context in the breadcrumb bar
 - Problems panel with lightweight checks (TODO/FIXME markers, bracket
-  balance, JavaScript syntax, trailing whitespace)
+  balance, JavaScript syntax, trailing whitespace) plus optional Lint+
+  rules (var, ==, long lines, eval, debugger)
+- Code folding (gutter ▸/▾ or Ctrl+Alt+[), bracket-pair colorization,
+  multi-cursor editing (Ctrl+D adds the next occurrence; type to edit all)
+- Format document (JS/TS/JSON/HTML/CSS/Markdown), rename symbol across the
+  workspace, go-to-definition, and find-all-references
+- Rich views: JSON tree, CSV table, image preview, Markdown rendered
+  editing, and a color picker for hex colors in your files
+- Rebindable keyboard shortcuts (Settings), line comments on any line
 
 ### Files and workspace
 
@@ -35,13 +44,37 @@ Current version: **2.0**
 - Search & replace across all files, with regex and case-sensitive options
 - Auto-save to browser localStorage
 - Version history: take snapshots, restore them, and view line diffs
+- **Source Control panel:** see added/modified/deleted files with diffs,
+  stage/unstage, commit with a message, browse commit history, restore or
+  discard per file. This is honest *local* source control in your browser —
+  it is not Git/GitHub and does not push anywhere.
+- **Import from GitHub:** load a public repository (`owner/repo`, optional
+  `@branch`, or a github.com URL) into the workspace. Unauthenticated and
+  public-only; GitHub rate limits apply, binary/oversized files are skipped
+  and reported.
+- Share a workspace by link (encoded in the URL) or as a share file for
+  larger workspaces; import shared workspaces from the command palette.
+  Sharing is by link/file — not real-time multiplayer.
 - Export the whole workspace as a ZIP file
 - A starter project to begin with: `index.html`, `style.css`, `script.js`,
+  `script.test.js`, `package.json`, `data.json`, `data.csv`,
   `src/main.py`, `src/main.cpp`, and `README.md`
 
-### Run and preview
+### Run, debug, and test
 
 - Run JavaScript in-page, with output in the Output panel
+- **JavaScript debugger:** click the gutter to set breakpoints, run with
+  pause/step/continue, inspect variables, evaluate watch expressions, and
+  see an approximate call stack. Honest scope: plain scripts and functions
+  pause reliably; breakpoints inside class/object methods and callbacks
+  handed to other functions may not pause, and a tight loop on one line can
+  still hang the tab — your work auto-saves first.
+- **Test runner:** discovers `*.test.js` / `*.spec.js` / `test_*.js` /
+  `tests/*.js`, runs `test()`/`it()` with `expect()`/`assert`, and shows
+  pass/fail per test. Synchronous tests only; no imports/hooks yet.
+- **Tasks & automations:** run `package.json` scripts as workspace
+  commands, and save one-click automations (terminal command, run active
+  file, format all, snapshot, run tests).
 - HTML and Markdown preview, with linked CSS/JS applied
 - Split live preview beside the editor
 
@@ -65,19 +98,40 @@ help             show help
 ### Themes
 
 Five built-in themes: **Midnight**, **Nebula**, **Solarized**, **Ember**,
-and **Daylight**.
+and **Daylight** — plus **Ocean** and **Rose** in the Themes+ extension pack.
+
+### Extensions
+
+Built-in extension packs you can enable/disable, each really changing
+behavior: Formatter, Lint+ rules, React/Python/C++ snippet packs, Themes+
+(Ocean/Rose), বাংলা UI language pack, GitHub import, and the test runner.
+This is a built-in pack system, not a third-party marketplace yet.
 
 ### WHYTRL AI Assistant
 
-An assistant panel that works in বাংলা and English, with actions to
-**explain**, **fix**, **complete**, **document**, and **generate** code.
-Results can be inserted, appended, or used to replace the current file.
+An assistant panel that works in বাংলা and English, with three modes
+inspired by modern AI editors:
+
+- **Ask** — explain, fix, complete, document, generate, and free questions
+  about the current file.
+- **Plan** — a numbered implementation plan referencing your real files
+  and problems, before any edit happens.
+- **Agent** — multi-file edit proposals with per-file diff preview;
+  apply/reject each file or all at once. Nothing is applied without review.
+
+Mention context with **@file** (pick a workspace file) or **@codebase**
+(relevant files/snippets from the workspace index). **Inline edit**
+(Ctrl+K with a selection) proposes a replacement with an accept/reject
+diff.
 
 The assistant is honest about how it answers:
 
 - **Local mode (default):** if no AI provider key is configured, the
   assistant uses WHYTRL Code's built-in analysis and clearly labels every
-  answer as local mode. No AI call is made or faked.
+  answer as local mode. Agent proposals are real, limited transformations
+  (document headers, workspace rename, create file, format/clean, add
+  tests); unsupported requests say so honestly. No AI call is made or
+  faked.
 - **AI mode:** set `WHYTRL_AI_API_KEY` in `.env.local` (see below) to
   connect an OpenAI-compatible provider. Requests go through the server
   route `/api/assistant`; the key stays on the server and is never exposed
@@ -149,9 +203,18 @@ organized and [docs/roadmap.md](docs/roadmap.md) for what is planned next.
 - **Python and C++ are edit-only in the browser.** You can write and save
   them, but to run them, download the file and run it on your own machine.
   JavaScript runs in-page.
-- **Files live in your browser.** Work is saved in localStorage on one
-  device. There is no account or cloud sync yet, so clearing browser data
-  removes your workspace — export a ZIP to keep a copy.
+- **Files live in your browser.** Work (including local commits, comments,
+  and settings) is saved in localStorage on one device. There is no
+  account or cloud sync yet, so clearing browser data removes your
+  workspace — export a ZIP to keep a copy.
+- **Source control is local.** Commits live in browser storage; they are
+  not Git commits and nothing is pushed to GitHub. Import from GitHub is
+  public-repositories-only, unauthenticated, and rate-limited.
+- **Collaboration is share-by-link/file**, not real-time multiplayer.
+  Line comments travel with the workspace when you share it.
+- **The debugger and test runner are honest subsets** (see above):
+  sync tests only, approximate call stack, some callback/method
+  breakpoints may not pause.
 - **The terminal is workspace-only.** It understands the commands listed
   above and works on your editor files; it is not a system shell and cannot
   run programs on your computer.
@@ -179,7 +242,7 @@ Email: [officialwhytrl@gmail.com](mailto:officialwhytrl@gmail.com)
 **WHYTRL Code** হলো WHYTRL (Why Technology And Research Labs)-এর একটি
 প্রোডাক্ট — ব্রাউজারেই চলা একটি কোড এডিটর। এই রিপোজিটরিতে এর স্বতন্ত্র
 কোডবেস আছে (Next.js 15 + TypeScript + React 19, অন্য কোনো runtime
-dependency নেই)। বর্তমান সংস্করণ: **2.0**।
+dependency নেই)। বর্তমান সংস্করণ: **3.0**।
 
 ### যা যা আছে
 
@@ -188,8 +251,13 @@ dependency নেই)। বর্তমান সংস্করণ: **2.0**।
 - সিনট্যাক্স হাইলাইটিং, লাইন নম্বর, মিনিম্যাপ, অটো-ইন্ডেন্ট, ব্র্যাকেট
   অটো-ক্লোজ, অটোকমপ্লিট ও স্নিপেট
 - সব ফাইলে সার্চ ও রিপ্লেস (regex ও case-sensitive সহ), কমান্ড প্যালেট
-  (**Ctrl+K**), go to line, লাইন move/duplicate/delete
-- ৫টি থিম: Midnight, Nebula, Solarized, Ember, Daylight; সেটিংস ও zen mode
+  (**Ctrl+Shift+P**), inline edit (**Ctrl+K**), go to line, লাইন
+  move/duplicate/delete, code folding, bracket-pair রং, multi-cursor
+  (**Ctrl+D**)
+- Format document, rename symbol, go-to-definition, find references,
+  breadcrumbs
+- ৫টি থিম + Themes+ pack-এ Ocean/Rose; সেটিংস, zen mode, বদলানো যায়
+  এমন keyboard shortcut, বাংলা UI option
 - Outline ভিউ, Problems প্যানেল, split live preview
 - ইন্টিগ্রেটেড টার্মিনাল (`ls`, `cat`, `open`, `run`, `touch`, `mkdir`,
   `theme`, `export`, `help`, `clear`)
@@ -199,12 +267,22 @@ dependency নেই)। বর্তমান সংস্করণ: **2.0**।
   ব্রাউজার localStorage-এ অটো-সেভ
 - স্টার্টার প্রজেক্ট: `index.html`, `style.css`, `script.js`,
   `src/main.py`, `src/main.cpp`, `README.md`
-- **WHYTRL AI Assistant** — বাংলা ও English-এ explain, fix, complete,
-  document, generate; ফলাফল insert/append/replace করা যায়। কোনো AI key
-  সেট না থাকলে এটি স্পষ্টভাবে লেবেল করা **local mode**-এ চলে (built-in
-  বিশ্লেষণ, কোনো ভুয়া AI উত্তর নয়)। `.env.local`-এ `WHYTRL_AI_API_KEY`
-  দিলে OpenAI-compatible provider দিয়ে আসল AI চালু হয়; key কখনো
-  ব্রাউজারে যায় না, অনুরোধ যায় সার্ভার রুট `/api/assistant` দিয়ে।
+- **WHYTRL AI Assistant** — Ask / Plan / Agent তিনটি mode, @file ও
+  @codebase context, multi-file edit proposal diff দেখে apply/reject,
+  inline edit। কোনো AI key সেট না থাকলে এটি স্পষ্টভাবে লেবেল করা
+  **local mode**-এ চলে (আসল কিন্তু সীমিত transformation — document,
+  rename, create file, format, tests; ভুয়া AI উত্তর নয়)।
+  `.env.local`-এ `WHYTRL_AI_API_KEY` দিলে OpenAI-compatible provider
+  দিয়ে আসল AI চালু হয়; key কখনো ব্রাউজারে যায় না।
+- **Source Control** — staged/unstaged পরিবর্তন, diff, commit, history,
+  restore (সব local, ব্রাউজারে; GitHub-এ push হয় না); public repo
+  থেকে **Import from GitHub**
+- **JavaScript debugger** — breakpoint, step, watch, variables;
+  **test runner** (`*.test.js`), tasks ও automations
+- **Extensions pack** — formatter, Lint+, snippet pack, themes, বাংলা UI,
+  GitHub import, test runner চালু/বন্ধ করা যায়
+- Rich view: JSON tree, CSV table, ছবি preview, Markdown rendered edit,
+  color picker; line comment ও link/file দিয়ে workspace share
 
 ### শুরু করা
 
@@ -226,6 +304,10 @@ npm run dev
 - ফাইল থাকে আপনার ব্রাউজারের localStorage-এ, একটি ডিভাইসে। এখনো কোনো
   অ্যাকাউন্ট বা cloud sync নেই — কপি রাখতে ZIP এক্সপোর্ট করুন।
 - টার্মিনাল শুধু ওয়ার্কস্পেসের কমান্ড বোঝে; এটি সিস্টেম শেল নয়।
+- Source control local (Git নয়), GitHub import শুধু public repo-র জন্য,
+  collaboration link/file দিয়ে — real-time multiplayer নয়।
+- Debugger/test runner সৎ সীমার মধ্যে: sync test শুধু, call stack
+  আনুমানিক, কিছু callback/method breakpoint নাও থামতে পারে।
 - অ্যাপটি Vercel-এ deploy করার জন্য প্রস্তুত, তবে এখনো কোথাও public
   ভাবে deploy করা হয়নি — কোনো public link নেই।
 

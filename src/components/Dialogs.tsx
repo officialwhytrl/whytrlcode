@@ -11,19 +11,22 @@ export function AboutDialog({ onClose }: { onClose: () => void }) {
           <span className="logo-mark">W</span>
           <span>
             WHYTRL Code
-            <small>A WHYTRL product · v2.0</small>
+            <small>A WHYTRL product · v3.0</small>
           </span>
         </div>
         <p>
           WHYTRL Code is a code editor by <b>WHYTRL</b> (Why Technology And Research Labs) —
           built to ask <i>why</i> and <i>how</i>, in English and বাংলা.
         </p>
-        <h3>What&apos;s new in v2.0</h3>
+        <h3>What&apos;s new in v3.0</h3>
         <ul style={{ lineHeight: 1.7 }}>
-          <li>WHYTRL AI Assistant — বাংলা/English explain, fix, complete, document, generate</li>
-          <li>Autocomplete + snippets, integrated terminal, Problems panel, Outline view</li>
-          <li>Version history with snapshot / restore / diff, workspace ZIP export</li>
-          <li>Split live preview, zen mode, regex search, 5 themes</li>
+          <li>AI Agent modes — Ask / Plan / Agent with @file and @codebase context, multi-file edit proposals with diff review</li>
+          <li>Inline edit (Ctrl+K on a selection) with accept/reject diff</li>
+          <li>Source Control panel — stage, commit, history, restore (local, in your browser) + Import from GitHub</li>
+          <li>JavaScript debugger — breakpoints, step, watch expressions, variables</li>
+          <li>Extensions packs, formatter, rename symbol, go-to-definition, references, folding, multi-cursor (Ctrl+D)</li>
+          <li>Test runner, rich views (JSON tree, CSV table, images, Markdown, color picker), tasks &amp; automations</li>
+          <li>Line comments, share workspace by link/file, keyboard shortcuts editor, বাংলা UI option</li>
         </ul>
         <h3>The WHYTRL family</h3>
         <div className="family">
@@ -34,9 +37,10 @@ export function AboutDialog({ onClose }: { onClose: () => void }) {
         </div>
         <p className="muted" style={{ marginTop: "1rem" }}>
           Honest notes: Python/C++ files can be edited here; download them to run on your
-          computer. Files auto-save in this browser. The AI Assistant uses a real provider
-          only when an API key is configured on the server — otherwise it clearly runs in
-          local mode.
+          computer. Files, commits and comments auto-save in this browser — source control
+          is local, not GitHub, and sharing is by link/file, not real-time multiplayer.
+          The AI Assistant uses a real provider only when an API key is configured on the
+          server — otherwise it clearly runs in local mode with real, limited transforms.
         </p>
         <button className="btn primary" onClick={onClose}>Close</button>
       </div>

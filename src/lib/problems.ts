@@ -13,8 +13,13 @@ export interface Problem {
 
 const TODO_RE = /\b(TODO|FIXME|XXX|HACK)\b[:\s]*(.*)/;
 
+export interface CheckOptions {
+  /** Extra rules from the Lint+ extension pack. */
+  lintPlus?: boolean;
+}
+
 /** Lightweight, honest checks: TODO markers, bracket balance, JS syntax, trailing whitespace. */
-export function checkFile(node: WorkspaceNode): Problem[] {
+export function checkFile(node: WorkspaceNode, options: CheckOptions = {}): Problem[] {
   if (node.type !== "file" || node.content === undefined) return [];
   const problems: Problem[] = [];
   const lines = node.content.split("\n");
@@ -41,6 +46,15 @@ export function checkFile(node: WorkspaceNode): Problem[] {
         message: "Trailing whitespace",
         source: "whytrl-style",
       });
+    }
+    if (options.lintPlus && (ext === "js" || ext === "ts" || ext === "tsx" || ext === "mjs")) {
+      const push = (message: string) =>
+        problems.push({ nodeId: node.id, path: node.path, line: i + 1, severity: "warning", message, source: "whytrl-lint-plus" });
+      if (/\bvar\s+[A-Za-z_$]/.test(line)) push("Use let/const instead of var (Lint+)");
+      if (/[^=!<>]==[^=]/.test(line) || /!=[^=]/.test(line)) push("Use === / !== instead of == / != (Lint+)");
+      if (line.length > 120) push(`Line is ${line.length} characters (over 120) (Lint+)`);
+      if (/\beval\s*\(/.test(line)) push("Avoid eval() (Lint+)");
+      if (/\bdebugger\b/.test(line)) push("debugger statement left in code (Lint+)");
     }
     if ((ext === "js" || ext === "ts") && /\bconsole\.log\s*\(/.test(line)) {
       problems.push({
@@ -129,8 +143,8 @@ export function checkFile(node: WorkspaceNode): Problem[] {
   return problems.sort((a, b) => a.line - b.line);
 }
 
-export function checkWorkspace(nodes: WorkspaceNode[]): Problem[] {
-  return nodes.flatMap(checkFile);
+export function checkWorkspace(nodes: WorkspaceNode[], options: CheckOptions = {}): Problem[] {
+  return nodes.flatMap((n) => checkFile(n, options));
 }
 
 function stripStringsAndComments(content: string, ext: string): string {

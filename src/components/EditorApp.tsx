@@ -2,6 +2,13 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { starterNodes } from "@/data/starter";
+import { applyProposals, type FileProposal } from "@/lib/agent";
+import {
+  defaultExtensionState,
+  isEnabled,
+  toggleExtension,
+  type ExtensionState,
+} from "@/lib/extensions";
 import {
   createFile,
   createFolder,
@@ -10,11 +17,39 @@ import {
   renameNode,
   updateContent,
 } from "@/lib/fileTree";
+import { formatCode } from "@/lib/formatter";
+import { t, type UiLang } from "@/lib/i18n";
+import {
+  DEFAULT_KEYBINDINGS,
+  matchKeybinding,
+  type KeyAction,
+} from "@/lib/keybindings";
+import { outlineOf } from "@/lib/outline";
 import { checkWorkspace, type Problem } from "@/lib/problems";
+import { findColors, isImagePath } from "@/lib/richViews";
 import { buildHtmlPreview, canPreview, canRun, markdownToHtml, runJavaScript } from "@/lib/run";
 import { replaceInWorkspace, type SearchMatch } from "@/lib/search";
+import {
+  addComment,
+  commentsForFile,
+  decodeWorkspace,
+  encodeWorkspace,
+  shareLink,
+  type LineComment,
+} from "@/lib/share";
+import {
+  commitStaged,
+  computeChanges,
+  discardChange,
+  filesMap,
+  restoreFromCommit,
+  type LocalCommit,
+} from "@/lib/sourceControl";
 import { loadJson, saveJson } from "@/lib/storage";
-import type { TerminalAction } from "@/lib/terminal";
+import { findDefinition, findReferences, renameSymbol, wordAt } from "@/lib/symbols";
+import { defaultAutomations, type Automation } from "@/lib/tasks";
+import { executeCommand, type TerminalAction } from "@/lib/terminal";
+import { runAllTests } from "@/lib/testRunner";
 import {
   baseName,
   DEFAULT_SETTINGS,
@@ -28,30 +63,45 @@ import {
   type WorkspaceNode,
 } from "@/lib/types";
 import { workspaceZip } from "@/lib/zip";
-import AssistantPanel from "./AssistantPanel";
+import AssistantPanel, { InlineEditDialog } from "./AssistantPanel";
 import BottomPanel, { type BottomTab } from "./BottomPanel";
 import CodeEditor from "./CodeEditor";
 import CommandPalette, { type PaletteCommand } from "./CommandPalette";
+import DebugPanel from "./DebugPanel";
 import { AboutDialog, DiffDialog } from "./Dialogs";
 import Explorer from "./Explorer";
+import ExtensionsPanel from "./ExtensionsPanel";
+import RichView from "./RichView";
 import {
+  CommentsPanel,
   HistoryPanel,
   OutlinePanel,
   ProblemsPanel,
   SearchPanel,
   SettingsPanel,
 } from "./SidebarPanels";
+import SourcePanel from "./SourcePanel";
+import TasksPanel from "./TasksPanel";
+import TestsPanel from "./TestsPanel";
 
-type SidebarView = "explorer" | "search" | "outline" | "problems" | "history" | "assistant" | "settings";
+type SidebarView =
+  | "explorer" | "search" | "source" | "outline" | "problems" | "history"
+  | "assistant" | "debug" | "tests" | "tasks" | "extensions" | "comments" | "settings";
 
-const ACTIVITY: { id: SidebarView; icon: string; label: string }[] = [
-  { id: "explorer", icon: "🗂", label: "Explorer" },
-  { id: "search", icon: "🔍", label: "Search" },
-  { id: "outline", icon: "☰", label: "Outline" },
-  { id: "problems", icon: "⚠", label: "Problems" },
-  { id: "history", icon: "🕘", label: "Version history" },
-  { id: "assistant", icon: "✨", label: "WHYTRL AI Assistant" },
-  { id: "settings", icon: "⚙", label: "Settings" },
+const ACTIVITY: { id: SidebarView; icon: string; labelKey: string }[] = [
+  { id: "explorer", icon: "🗂", labelKey: "explorer" },
+  { id: "search", icon: "🔍", labelKey: "search" },
+  { id: "source", icon: "⑂", labelKey: "sourceControl" },
+  { id: "outline", icon: "☰", labelKey: "outline" },
+  { id: "problems", icon: "⚠", labelKey: "problems" },
+  { id: "history", icon: "🕘", labelKey: "history" },
+  { id: "assistant", icon: "✨", labelKey: "assistant" },
+  { id: "debug", icon: "🐞", labelKey: "debug" },
+  { id: "tests", icon: "🧪", labelKey: "tests" },
+  { id: "tasks", icon: "▶", labelKey: "tasks" },
+  { id: "extensions", icon: "🧩", labelKey: "extensions" },
+  { id: "comments", icon: "💬", labelKey: "comments" },
+  { id: "settings", icon: "⚙", labelKey: "settings" },
 ];
 
 export default function EditorApp() {
@@ -69,6 +119,7 @@ export default function EditorApp() {
   const [output, setOutput] = useState<string[]>([]);
   const [outputError, setOutputError] = useState<string | undefined>();
   const [previewOpen, setPreviewOpen] = useState(false);
+  const [richOpen, setRichOpen] = useState(false);
   const [zen, setZen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [aboutOpen, setAboutOpen] = useState(false);
@@ -78,20 +129,69 @@ export default function EditorApp() {
   const [cursor, setCursor] = useState({ line: 1, col: 1 });
   const [jumpTo, setJumpTo] = useState<{ line: number; nonce: number } | null>(null);
   const [notice, setNotice] = useState("");
+  const [extensions, setExtensions] = useState<ExtensionState>(() => defaultExtensionState());
+  const [uiLang, setUiLang] = useState<UiLang>("en");
+  const [keybindings, setKeybindings] = useState<Record<KeyAction, string>>(DEFAULT_KEYBINDINGS);
+  const [comments, setComments] = useState<LineComment[]>([]);
+  const [automations, setAutomations] = useState<Automation[]>(() => defaultAutomations());
+  const [scBase, setScBase] = useState<Record<string, string>>({});
+  const [commits, setCommits] = useState<LocalCommit[]>([]);
+  const [staged, setStaged] = useState<string[]>([]);
+  const [breakpoints, setBreakpoints] = useState<Record<string, number[]>>({});
+  const [debugLine, setDebugLine] = useState<number | null>(null);
+  const [inlineEdit, setInlineEdit] = useState<{ start: number; end: number; text: string } | null>(null);
+  const [refsDialog, setRefsDialog] = useState<{
+    title: string;
+    items: { path: string; line: number; text?: string }[];
+  } | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const importInputRef = useRef<HTMLInputElement>(null);
+
+  const extOn = useCallback((id: string) => isEnabled(extensions, id), [extensions]);
+  const lang: UiLang = extOn("language-bn") ? uiLang : "en";
+  const availableThemes = useMemo(
+    () => THEMES.filter((th) => !th.extension || extOn("themes-plus")),
+    [extOn],
+  );
 
   /* ---------- persistence ---------- */
   useEffect(() => {
-    const savedNodes = loadJson<WorkspaceNode[] | null>("nodes", null);
-    if (savedNodes && savedNodes.length > 0) setNodes(savedNodes);
+    let initialNodes = loadJson<WorkspaceNode[] | null>("nodes", null);
+    // Share-by-link: #w=<encoded workspace>
+    const hash = window.location.hash;
+    if (hash.startsWith("#w=")) {
+      const shared = decodeWorkspace(hash.slice(3));
+      if (shared && shared.length > 0) {
+        if (window.confirm("Open the shared workspace from this link? It will replace your current files.")) {
+          initialNodes = shared;
+        }
+      }
+      window.history.replaceState(null, "", window.location.pathname + window.location.search);
+    }
+    const finalNodes = initialNodes && initialNodes.length > 0 ? initialNodes : starterNodes();
+    setNodes(finalNodes);
     const savedTabs = loadJson<{ openIds: string[]; activeId: string | null } | null>("tabs", null);
-    if (savedTabs) {
-      setOpenIds(savedTabs.openIds);
+    if (savedTabs && !hash.startsWith("#w=")) {
+      setOpenIds(savedTabs.openIds.filter((id) => finalNodes.some((n) => n.id === id)));
       setActiveId(savedTabs.activeId);
+    } else {
+      const first = finalNodes.find((n) => n.type === "file");
+      setOpenIds(first ? [first.id] : []);
+      setActiveId(first?.id ?? null);
     }
     setTheme(loadJson<ThemeId>("theme", "midnight"));
     setSettings(loadJson<EditorSettings>("settings", DEFAULT_SETTINGS));
     setSnapshots(loadJson<Snapshot[]>("snapshots", []));
+    setExtensions({ ...defaultExtensionState(), ...loadJson<ExtensionState>("extensions", {}) });
+    setUiLang(loadJson<UiLang>("uiLang", "en"));
+    setKeybindings({ ...DEFAULT_KEYBINDINGS, ...loadJson<Partial<Record<KeyAction, string>>>("keybindings", {}) });
+    setComments(loadJson<LineComment[]>("comments", []));
+    setAutomations(loadJson<Automation[]>("automations", defaultAutomations()));
+    const savedBase = loadJson<Record<string, string> | null>("scBase", null);
+    setScBase(savedBase ?? filesMap(finalNodes));
+    setCommits(loadJson<LocalCommit[]>("commits", []));
+    setStaged(loadJson<string[]>("staged", []));
+    setBreakpoints(loadJson<Record<string, number[]>>("breakpoints", {}));
     setLoaded(true);
   }, []);
 
@@ -100,17 +200,68 @@ export default function EditorApp() {
   useEffect(() => { if (loaded) saveJson("theme", theme); }, [loaded, theme]);
   useEffect(() => { if (loaded) saveJson("settings", settings); }, [loaded, settings]);
   useEffect(() => { if (loaded) saveJson("snapshots", snapshots); }, [loaded, snapshots]);
+  useEffect(() => { if (loaded) saveJson("extensions", extensions); }, [loaded, extensions]);
+  useEffect(() => { if (loaded) saveJson("uiLang", uiLang); }, [loaded, uiLang]);
+  useEffect(() => { if (loaded) saveJson("keybindings", keybindings); }, [loaded, keybindings]);
+  useEffect(() => { if (loaded) saveJson("comments", comments); }, [loaded, comments]);
+  useEffect(() => { if (loaded) saveJson("automations", automations); }, [loaded, automations]);
+  useEffect(() => { if (loaded) saveJson("scBase", scBase); }, [loaded, scBase]);
+  useEffect(() => { if (loaded) saveJson("commits", commits); }, [loaded, commits]);
+  useEffect(() => { if (loaded) saveJson("staged", staged); }, [loaded, staged]);
+  useEffect(() => { if (loaded) saveJson("breakpoints", breakpoints); }, [loaded, breakpoints]);
+
+  // If the active theme belongs to a disabled pack, fall back.
+  useEffect(() => {
+    if (!availableThemes.some((th) => th.id === theme)) setTheme("midnight");
+  }, [availableThemes, theme]);
 
   const activeNode = useMemo(
     () => nodes.find((n) => n.id === activeId && n.type === "file") ?? null,
     [nodes, activeId],
   );
-  const problems = useMemo(() => checkWorkspace(nodes), [nodes]);
+  const problems = useMemo(
+    () => checkWorkspace(nodes, { lintPlus: extOn("lint-plus") }),
+    [nodes, extOn],
+  );
   const errorCount = problems.filter((p) => p.severity === "error").length;
+  const changes = useMemo(() => computeChanges(nodes, scBase), [nodes, scBase]);
+  const snippetPacks = useMemo(
+    () =>
+      (["snippets-react", "snippets-python", "snippets-cpp"] as const)
+        .filter((id) => extOn(id))
+        .map((id) => id.replace("snippets-", "")),
+    [extOn],
+  );
+  const activeBreakpoints = useMemo(
+    () => new Set(activeNode ? breakpoints[activeNode.path] ?? [] : []),
+    [breakpoints, activeNode],
+  );
+  const activeCommentLines = useMemo(
+    () =>
+      new Set(
+        activeNode
+          ? commentsForFile(comments, activeNode.path).filter((c) => !c.resolved).map((c) => c.line)
+          : [],
+      ),
+    [comments, activeNode],
+  );
+  const cursorSymbol = useMemo(() => {
+    if (!activeNode) return null;
+    const symbols = outlineOf(activeNode.path, activeNode.content ?? "");
+    let current: string | null = null;
+    for (const s of symbols) if (s.line <= cursor.line) current = s.name;
+    return current;
+  }, [activeNode, cursor.line]);
+  const richApplicable = useMemo(() => {
+    if (!activeNode) return false;
+    const ext = extensionOf(activeNode.path);
+    if (["json", "csv", "md"].includes(ext) || isImagePath(activeNode.path)) return true;
+    return findColors(activeNode.content ?? "").length > 0;
+  }, [activeNode]);
 
   const flash = useCallback((msg: string) => {
     setNotice(msg);
-    window.setTimeout(() => setNotice(""), 3500);
+    window.setTimeout(() => setNotice(""), 4000);
   }, []);
 
   /* ---------- file operations ---------- */
@@ -165,7 +316,15 @@ export default function EditorApp() {
     let current = nodes;
     let lastCreated: WorkspaceNode | undefined;
     for (const file of Array.from(files)) {
-      const text = await file.text();
+      // Images are stored as data URLs so they can be previewed.
+      const text = file.type.startsWith("image/")
+        ? await new Promise<string>((resolve) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(String(reader.result ?? ""));
+            reader.onerror = () => resolve("");
+            reader.readAsDataURL(file);
+          })
+        : await file.text();
       let name = file.name;
       let attempt = 1;
       while (findNode(current, name)) {
@@ -184,6 +343,7 @@ export default function EditorApp() {
     if (lastCreated) {
       setOpenIds((prev) => [...prev, lastCreated!.id]);
       setActiveId(lastCreated.id);
+      if (isImagePath(lastCreated.path)) setRichOpen(true);
     }
     flash(`Uploaded ${files.length} file(s)`);
   };
@@ -197,8 +357,17 @@ export default function EditorApp() {
     URL.revokeObjectURL(url);
   };
 
-  const handleDownload = (node: WorkspaceNode) =>
-    downloadBlob(new Blob([node.content ?? ""], { type: "text/plain" }), baseName(node.path));
+  const handleDownload = (node: WorkspaceNode) => {
+    const content = node.content ?? "";
+    if (content.startsWith("data:")) {
+      const a = document.createElement("a");
+      a.href = content;
+      a.download = baseName(node.path);
+      a.click();
+      return;
+    }
+    downloadBlob(new Blob([content], { type: "text/plain" }), baseName(node.path));
+  };
 
   const handleExportZip = useCallback(() => {
     const zip = workspaceZip(nodes);
@@ -206,39 +375,71 @@ export default function EditorApp() {
     flash("Workspace exported as ZIP");
   }, [nodes, flash]);
 
-  const handleReset = () => {
-    const fresh = starterNodes();
-    setNodes(fresh);
-    setOpenIds(["f-script"]);
-    setActiveId("f-script");
-    flash("Workspace reset to the starter project");
+  const replaceWorkspace = useCallback((next: WorkspaceNode[], label: string) => {
+    setNodes(next);
+    const first = next.find((n) => n.type === "file");
+    setOpenIds(first ? [first.id] : []);
+    setActiveId(first?.id ?? null);
+    setScBase(filesMap(next));
+    setCommits([]);
+    setStaged([]);
+    flash(label);
+  }, [flash]);
+
+  const handleReset = () => replaceWorkspace(starterNodes(), "Workspace reset to the starter project");
+
+  /* ---------- share ---------- */
+  const handleShare = async () => {
+    const { url, tooLarge } = shareLink(window.location.origin + window.location.pathname, nodes);
+    if (tooLarge) {
+      downloadBlob(
+        new Blob([encodeWorkspace(nodes)], { type: "text/plain" }),
+        "whytrl-workspace-share.txt",
+      );
+      flash("Workspace too large for a link — downloaded a share file instead (import via Commands)");
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(url);
+      flash("Share link copied — anyone opening it can load this workspace");
+    } catch {
+      window.prompt("Copy your share link:", url);
+    }
+  };
+
+  const handleImportShareFile = async (files: FileList) => {
+    const file = files[0];
+    if (!file) return;
+    const text = (await file.text()).trim();
+    const decoded = decodeWorkspace(text.startsWith("#w=") ? text.slice(3) : text);
+    if (!decoded) return flash("That file is not a valid WHYTRL workspace share file.");
+    if (window.confirm("Import this shared workspace? It will replace your current files.")) {
+      replaceWorkspace(decoded, "Shared workspace imported");
+    }
   };
 
   /* ---------- run & preview ---------- */
-  const runNode = useCallback(
-    (node: WorkspaceNode) => {
-      setBottomOpen(true);
-      setBottomTab("output");
-      if (canRun(node.path)) {
-        const result = runJavaScript(node.content ?? "");
-        setOutput([`▶ ${node.path}`, ...result.lines]);
-        setOutputError(result.error);
-      } else if (["py", "cpp", "cc"].includes(extensionOf(node.path))) {
-        setOutput([
-          `${node.path}: ${languageOf(node.path)} runs on your computer, not in the browser yet.`,
-          "Download the file (⬇ in Explorer) and run it locally:",
-          extensionOf(node.path) === "py"
-            ? `  python ${baseName(node.path)}`
-            : `  g++ ${baseName(node.path)} -o main && ./main`,
-        ]);
-        setOutputError(undefined);
-      } else {
-        setOutput([`${node.path}: only JavaScript can run in the browser. Use Preview for HTML/Markdown.`]);
-        setOutputError(undefined);
-      }
-    },
-    [],
-  );
+  const runNode = useCallback((node: WorkspaceNode) => {
+    setBottomOpen(true);
+    setBottomTab("output");
+    if (canRun(node.path)) {
+      const result = runJavaScript(node.content ?? "");
+      setOutput([`▶ ${node.path}`, ...result.lines]);
+      setOutputError(result.error);
+    } else if (["py", "cpp", "cc"].includes(extensionOf(node.path))) {
+      setOutput([
+        `${node.path}: ${languageOf(node.path)} runs on your computer, not in the browser yet.`,
+        "Download the file (⬇ in Explorer) and run it locally:",
+        extensionOf(node.path) === "py"
+          ? `  python ${baseName(node.path)}`
+          : `  g++ ${baseName(node.path)} -o main && ./main`,
+      ]);
+      setOutputError(undefined);
+    } else {
+      setOutput([`${node.path}: only JavaScript can run in the browser. Use Preview for HTML/Markdown.`]);
+      setOutputError(undefined);
+    }
+  }, []);
 
   const previewNode = useMemo(() => {
     if (activeNode && canPreview(activeNode.path)) return activeNode;
@@ -253,8 +454,8 @@ export default function EditorApp() {
   }, [previewNode, nodes]);
 
   /* ---------- snapshots ---------- */
-  const takeSnapshot = useCallback(() => {
-    const label = window.prompt("Snapshot label", `Snapshot ${snapshots.length + 1}`);
+  const takeSnapshot = useCallback((autoLabel?: string) => {
+    const label = autoLabel ?? window.prompt("Snapshot label", `Snapshot ${snapshots.length + 1}`);
     if (label === null) return;
     setSnapshots((prev) => [
       { id: newId("s"), label: label || "Snapshot", createdAt: Date.now(), nodes },
@@ -271,7 +472,73 @@ export default function EditorApp() {
     flash(`Restored ${snapshot.label}`);
   };
 
-  /* ---------- assistant apply ---------- */
+  /* ---------- formatting / symbols ---------- */
+  const formatActive = useCallback(() => {
+    if (!activeNode) return;
+    if (!extOn("formatter")) return flash("Formatter pack is disabled — enable it in Extensions.");
+    const r = formatCode(activeNode.path, activeNode.content ?? "", settings.tabSize);
+    if (r.changed) {
+      setNodes((prev) => updateContent(prev, activeNode.id, r.content));
+      flash(`Formatted ${activeNode.path}`);
+    } else {
+      flash("Already formatted");
+    }
+  }, [activeNode, extOn, settings.tabSize, flash]);
+
+  const formatAll = useCallback(() => {
+    let count = 0;
+    const next = nodes.map((n) => {
+      if (n.type !== "file" || n.content === undefined || n.content.startsWith("data:")) return n;
+      const r = formatCode(n.path, n.content, settings.tabSize);
+      if (r.changed) { count += 1; return { ...n, content: r.content }; }
+      return n;
+    });
+    setNodes(next);
+    return count;
+  }, [nodes, settings.tabSize]);
+
+  const wordAtCursor = useCallback(() => {
+    if (!activeNode) return null;
+    const ta = textareaRef.current;
+    const offset = ta ? ta.selectionStart : 0;
+    return wordAt(activeNode.content ?? "", offset);
+  }, [activeNode]);
+
+  const renameSymbolAtCursor = useCallback(() => {
+    const w = wordAtCursor();
+    if (!w) return flash("Place the cursor on a symbol first.");
+    const newName = window.prompt(`Rename "${w.word}" everywhere to:`, w.word);
+    if (!newName || newName === w.word) return;
+    const r = renameSymbol(nodes, w.word, newName);
+    if (r.count === 0) return flash(`Could not rename — "${newName}" may be invalid or "${w.word}" not found.`);
+    setNodes(r.nodes);
+    flash(`Renamed ${w.word} → ${newName} (${r.count} places in ${r.filesChanged} file(s))`);
+  }, [wordAtCursor, nodes, flash]);
+
+  const goToDefinition = useCallback(() => {
+    const w = wordAtCursor();
+    if (!w) return flash("Place the cursor on a symbol first.");
+    const defs = findDefinition(nodes, w.word);
+    if (defs.length === 0) return flash(`No definition of "${w.word}" found in the workspace.`);
+    if (defs.length === 1) return openPath(defs[0].path, defs[0].line);
+    setRefsDialog({
+      title: `Definitions of ${w.word}`,
+      items: defs.map((d) => ({ path: d.path, line: d.line })),
+    });
+  }, [wordAtCursor, nodes, openPath, flash]);
+
+  const showReferences = useCallback(() => {
+    const w = wordAtCursor();
+    if (!w) return flash("Place the cursor on a symbol first.");
+    const refs = findReferences(nodes, w.word);
+    if (refs.length === 0) return flash(`No references to "${w.word}" found.`);
+    setRefsDialog({
+      title: `${refs.length} reference(s) to ${w.word}`,
+      items: refs.map((r) => ({ path: r.path, line: r.line, text: r.lineText.trim() })),
+    });
+  }, [wordAtCursor, nodes, flash]);
+
+  /* ---------- assistant / agent / inline ---------- */
   const applyAssistantCode = (code: string, mode: "insert" | "append" | "replace") => {
     if (!activeNode) return;
     const current = activeNode.content ?? "";
@@ -287,29 +554,141 @@ export default function EditorApp() {
     flash(`Assistant code ${mode === "insert" ? "inserted" : mode === "append" ? "appended" : "applied"}`);
   };
 
-  /* ---------- terminal actions ---------- */
-  const handleTerminalAction = (action: TerminalAction) => {
+  const applyAgentProposals = (proposals: FileProposal[]) => {
+    if (proposals.length === 0) return;
+    setNodes((prev) => applyProposals(prev, proposals, proposals.map((p) => p.path)));
+    flash(`Applied ${proposals.length} agent edit(s) — review in Source Control`);
+    openPath(proposals[0].path);
+  };
+
+  const openInlineEdit = useCallback(() => {
+    const ta = textareaRef.current;
+    if (!activeNode || !ta || ta.selectionStart === ta.selectionEnd) {
+      setPaletteOpen(true);
+      return;
+    }
+    setInlineEdit({
+      start: ta.selectionStart,
+      end: ta.selectionEnd,
+      text: (activeNode.content ?? "").slice(ta.selectionStart, ta.selectionEnd),
+    });
+  }, [activeNode]);
+
+  const acceptInlineEdit = (code: string) => {
+    if (!activeNode || !inlineEdit) return;
+    const current = activeNode.content ?? "";
+    setNodes((prev) =>
+      updateContent(prev, activeNode.id, current.slice(0, inlineEdit.start) + code + current.slice(inlineEdit.end)),
+    );
+    setInlineEdit(null);
+    flash("Inline edit applied");
+  };
+
+  /* ---------- source control ---------- */
+  const handleCommit = (message: string) => {
+    const validStaged = staged.filter((p) => changes.some((c) => c.path === p));
+    if (validStaged.length === 0) return flash("Nothing staged to commit.");
+    const r = commitStaged(nodes, scBase, validStaged, message);
+    setScBase(r.base);
+    setCommits((prev) => [r.commit, ...prev]);
+    setStaged([]);
+    flash(`Committed locally: ${message}`);
+  };
+
+  const handleImport = (imported: WorkspaceNode[], repoLabel: string) => {
+    if (!window.confirm(`Import ${repoLabel}? This replaces your current workspace files.`)) return;
+    replaceWorkspace(imported, `Imported ${repoLabel}`);
+  };
+
+  /* ---------- tasks ---------- */
+  const runTestsToOutput = useCallback(() => {
+    const results = runAllTests(nodes);
+    const lines: string[] = [];
+    let pass = 0;
+    let fail = 0;
+    for (const f of results) {
+      lines.push(`🧪 ${f.path}`);
+      if (f.error) lines.push(`  ✖ ${f.error}`);
+      for (const r of f.results) {
+        if (r.pass) pass += 1; else fail += 1;
+        lines.push(`  ${r.pass ? "✓" : "✖"} ${r.name}${r.error ? ` — ${r.error}` : ""}`);
+      }
+      lines.push(...f.output.map((l) => `  ${l}`));
+    }
+    if (results.length === 0) lines.push("No test files found (*.test.js).");
+    lines.push(`Tests: ${pass} passed, ${fail} failed`);
+    setOutput(lines);
+    setOutputError(fail > 0 ? `${fail} test(s) failed` : undefined);
+    setBottomOpen(true);
+    setBottomTab("output");
+  }, [nodes]);
+
+  const handleTerminalAction = useCallback((action: TerminalAction) => {
     switch (action.type) {
-      case "open":
-        openPath(action.path);
-        break;
+      case "open": openPath(action.path); break;
       case "run": {
         const node = findNode(nodes, action.path);
         if (node) runNode(node);
         break;
       }
       case "theme":
-        setTheme(action.theme);
+        if (availableThemes.some((th) => th.id === action.theme)) setTheme(action.theme);
+        else flash("That theme needs the Themes+ extension pack.");
         break;
-      case "export":
-        handleExportZip();
-        break;
-      case "nodes":
-        setNodes(action.nodes);
-        break;
-      case "clear":
-        break;
+      case "export": handleExportZip(); break;
+      case "nodes": setNodes(action.nodes); break;
+      case "clear": break;
     }
+  }, [nodes, openPath, runNode, availableThemes, handleExportZip, flash]);
+
+  const runTerminalCommand = useCallback((command: string): string[] => {
+    const result = executeCommand(command, nodes);
+    for (const action of result.actions) {
+      if (action.type !== "clear") handleTerminalAction(action);
+    }
+    return result.lines;
+  }, [nodes, handleTerminalAction]);
+
+  const runAutomation = (automation: Automation) => {
+    const lines: string[] = [`▶ Automation: ${automation.name}`];
+    for (const step of automation.steps) {
+      switch (step.kind) {
+        case "terminal":
+          lines.push(`$ ${step.command}`, ...runTerminalCommand(step.command));
+          break;
+        case "run-active":
+          if (activeNode) { runNode(activeNode); lines.push(`Ran ${activeNode.path}`); }
+          else lines.push("No active file to run.");
+          break;
+        case "format-all":
+          lines.push(`Formatted ${formatAll()} file(s)`);
+          break;
+        case "snapshot":
+          takeSnapshot(`Automation: ${automation.name}`);
+          lines.push("Snapshot taken");
+          break;
+        case "run-tests":
+          runTestsToOutput();
+          lines.push("Tests run (see Output)");
+          break;
+      }
+    }
+    if (!automation.steps.some((s) => s.kind === "run-tests" || s.kind === "run-active")) {
+      setOutput(lines);
+      setOutputError(undefined);
+      setBottomOpen(true);
+      setBottomTab("output");
+    }
+    flash(`Automation "${automation.name}" finished`);
+  };
+
+  const runScript = (name: string, command: string) => {
+    if (command.trim() === "run-tests") return runTestsToOutput();
+    const lines = [`▶ npm run ${name}  (${command})`, ...runTerminalCommand(command)];
+    setOutput(lines);
+    setOutputError(undefined);
+    setBottomOpen(true);
+    setBottomTab("output");
   };
 
   /* ---------- search / problems ---------- */
@@ -326,6 +705,21 @@ export default function EditorApp() {
     flash(`Replaced ${r.totalCount} occurrence(s) in ${r.filesChanged} file(s)`);
   };
 
+  const toggleBreakpoint = useCallback((line: number) => {
+    if (!activeNode) return;
+    setBreakpoints((prev) => {
+      const current = new Set(prev[activeNode.path] ?? []);
+      if (current.has(line)) current.delete(line);
+      else current.add(line);
+      return { ...prev, [activeNode.path]: [...current].sort((a, b) => a - b) };
+    });
+  }, [activeNode]);
+
+  const showView = useCallback((v: SidebarView) => {
+    setView(v);
+    setSidebarOpen(true);
+  }, []);
+
   /* ---------- command palette ---------- */
   const commands: PaletteCommand[] = useMemo(() => {
     const fileCommands = nodes
@@ -338,41 +732,62 @@ export default function EditorApp() {
       }));
     return [
       { id: "run", label: "Run current file", hint: "JavaScript → Output", run: () => activeNode && runNode(activeNode) },
+      { id: "debug", label: "Open debugger", hint: keybindings.debug, run: () => showView("debug") },
+      { id: "inline", label: "Inline edit selection (AI/local)", hint: keybindings.inlineEdit, run: openInlineEdit },
+      { id: "agent", label: "Open AI Assistant (Ask / Plan / Agent)", run: () => showView("assistant") },
+      { id: "format", label: "Format document", hint: keybindings.format, run: formatActive },
+      { id: "format-all", label: "Format all files", run: () => flash(`Formatted ${formatAll()} file(s)`) },
+      { id: "rename-symbol", label: "Rename symbol…", run: renameSymbolAtCursor },
+      { id: "definition", label: "Go to definition", run: goToDefinition },
+      { id: "references", label: "Find all references", run: showReferences },
+      { id: "source", label: "Open Source Control", hint: `${changes.length} change(s)`, run: () => showView("source") },
+      { id: "tests", label: "Run all tests", run: runTestsToOutput },
+      { id: "tasks", label: "Open Tasks & automations", run: () => showView("tasks") },
+      { id: "extensions", label: "Open Extensions", run: () => showView("extensions") },
+      { id: "comments", label: "Open Comments", run: () => showView("comments") },
+      { id: "share", label: "Share workspace (copy link / file)", run: handleShare },
+      { id: "import-share", label: "Import shared workspace file…", run: () => importInputRef.current?.click() },
+      { id: "rich", label: "Toggle rich view (JSON/CSV/image/Markdown/colors)", run: () => setRichOpen((v) => !v) },
       { id: "preview", label: "Toggle split preview", run: () => setPreviewOpen((v) => !v) },
-      { id: "terminal", label: "Toggle terminal", hint: "Ctrl+`", run: () => { setBottomOpen((v) => !v); setBottomTab("terminal"); } },
+      { id: "terminal", label: "Toggle terminal", hint: keybindings.terminal, run: () => { setBottomOpen((v) => !v); setBottomTab("terminal"); } },
       { id: "goto", label: "Go to line…", run: () => setGotoOpen(true) },
-      { id: "snapshot", label: "Take version snapshot", hint: "Ctrl+S", run: takeSnapshot },
+      { id: "snapshot", label: "Take version snapshot", hint: keybindings.snapshot, run: () => takeSnapshot() },
       { id: "export", label: "Export workspace as ZIP", run: handleExportZip },
       { id: "zen", label: "Toggle zen mode", run: () => setZen((v) => !v) },
-      { id: "assistant", label: "Open WHYTRL AI Assistant", run: () => { setView("assistant"); setSidebarOpen(true); } },
       { id: "about", label: "About WHYTRL Code", run: () => setAboutOpen(true) },
-      ...THEMES.map((t) => ({
-        id: `theme-${t.id}`,
-        label: `Theme: ${t.name}`,
-        run: () => setTheme(t.id),
+      ...availableThemes.map((th) => ({
+        id: `theme-${th.id}`,
+        label: `Theme: ${th.name}`,
+        run: () => setTheme(th.id),
       })),
       ...fileCommands,
     ];
-  }, [nodes, activeNode, openNode, runNode, takeSnapshot, handleExportZip]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [nodes, activeNode, openNode, runNode, takeSnapshot, handleExportZip, keybindings, changes.length, availableThemes]);
 
-  /* ---------- global shortcuts ---------- */
+  /* ---------- global shortcuts (rebindable) ---------- */
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      const mod = e.ctrlKey || e.metaKey;
-      if (mod && e.key.toLowerCase() === "k") { e.preventDefault(); setPaletteOpen(true); }
-      if (mod && e.shiftKey && e.key.toLowerCase() === "p") { e.preventDefault(); setPaletteOpen(true); }
-      if (mod && e.key === "`") { e.preventDefault(); setBottomOpen((v) => !v); setBottomTab("terminal"); }
-      if (mod && e.key.toLowerCase() === "b") { e.preventDefault(); setSidebarOpen((v) => !v); }
-      if (mod && e.key.toLowerCase() === "s") { e.preventDefault(); takeSnapshot(); }
+      const match = (action: KeyAction) => matchKeybinding(e, keybindings[action]);
+      if (match("palette")) { e.preventDefault(); setPaletteOpen(true); }
+      else if (match("inlineEdit")) { e.preventDefault(); openInlineEdit(); }
+      else if (match("terminal")) { e.preventDefault(); setBottomOpen((v) => !v); setBottomTab("terminal"); }
+      else if (match("sidebar")) { e.preventDefault(); setSidebarOpen((v) => !v); }
+      else if (match("snapshot")) { e.preventDefault(); takeSnapshot(); }
+      else if (match("format")) { e.preventDefault(); formatActive(); }
+      else if (match("debug")) { e.preventDefault(); showView("debug"); }
       if (e.key === "Escape" && zen) setZen(false);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [takeSnapshot, zen]);
+  }, [keybindings, openInlineEdit, takeSnapshot, formatActive, showView, zen]);
 
   const openTabs = openIds
     .map((id) => nodes.find((n) => n.id === id))
     .filter((n): n is WorkspaceNode => !!n && n.type === "file");
+  const visibleActivity = ACTIVITY.filter(
+    (a) => a.id !== "tests" || extOn("test-runner"),
+  );
 
   return (
     <div className="app" data-theme={theme}>
@@ -386,13 +801,21 @@ export default function EditorApp() {
             </span>
           </div>
           <button className="btn primary" disabled={!activeNode} onClick={() => activeNode && runNode(activeNode)}>
-            ▶ Run
+            ▶ {t(lang, "run")}
           </button>
           <button className="btn" onClick={() => setPreviewOpen((v) => !v)}>
-            {previewOpen ? "Hide preview" : "Preview"}
+            {previewOpen ? "Hide preview" : t(lang, "preview")}
           </button>
+          {richApplicable && (
+            <button className="btn" onClick={() => setRichOpen((v) => !v)}>
+              {richOpen ? "Hide rich view" : "Rich view"}
+            </button>
+          )}
           <button className="btn hide-mobile" onClick={() => setPaletteOpen(true)}>
-            ⌘ Commands <span className="kbd">Ctrl+K</span>
+            ⌘ {t(lang, "commands")} <span className="kbd">{keybindings.palette}</span>
+          </button>
+          <button className="btn hide-mobile" onClick={handleShare}>
+            🔗 {t(lang, "share")}
           </button>
           <span className="spacer" />
           {notice && <span className="muted" role="status">{notice}</span>}
@@ -402,38 +825,49 @@ export default function EditorApp() {
             value={theme}
             onChange={(e) => setTheme(e.target.value as ThemeId)}
           >
-            {THEMES.map((t) => (
-              <option key={t.id} value={t.id}>{t.name}</option>
+            {availableThemes.map((th) => (
+              <option key={th.id} value={th.id}>{th.name}</option>
             ))}
           </select>
-          <button className="btn" onClick={() => setZen(true)}>Zen</button>
-          <button className="btn" onClick={() => setAboutOpen(true)}>About</button>
+          <button className="btn" onClick={() => setZen(true)}>{t(lang, "zen")}</button>
+          <button className="btn" onClick={() => setAboutOpen(true)}>{t(lang, "about")}</button>
+          <input
+            ref={importInputRef}
+            type="file"
+            hidden
+            aria-label="Import shared workspace file"
+            onChange={(e) => {
+              if (e.target.files?.length) void handleImportShareFile(e.target.files);
+              e.target.value = "";
+            }}
+          />
         </header>
       )}
 
       <div className="main">
         {!zen && (
           <nav className="activity" aria-label="Views">
-            {ACTIVITY.map((a) => (
+            {visibleActivity.map((a) => (
               <button
                 key={a.id}
                 className={view === a.id && sidebarOpen ? "active" : ""}
-                title={a.label}
-                aria-label={a.label}
+                title={t(lang, a.labelKey)}
+                aria-label={t(lang, a.labelKey)}
                 onClick={() => {
                   if (view === a.id) setSidebarOpen((v) => !v);
-                  else { setView(a.id); setSidebarOpen(true); }
+                  else showView(a.id);
                 }}
               >
                 {a.icon}
                 {a.id === "problems" && errorCount > 0 && <span className="badge">{errorCount}</span>}
+                {a.id === "source" && changes.length > 0 && <span className="badge">{changes.length}</span>}
               </button>
             ))}
           </nav>
         )}
 
         {!zen && sidebarOpen && (
-          <aside className="sidebar" style={view === "assistant" ? { width: 340 } : undefined}>
+          <aside className="sidebar" style={view === "assistant" ? { width: 360 } : undefined}>
             {view === "explorer" && (
               <Explorer
                 nodes={nodes}
@@ -451,6 +885,29 @@ export default function EditorApp() {
             {view === "search" && (
               <SearchPanel nodes={nodes} onOpenMatch={openMatch} onReplaceAll={replaceAll} />
             )}
+            {view === "source" && (
+              <SourcePanel
+                nodes={nodes}
+                base={scBase}
+                commits={commits}
+                staged={staged}
+                githubEnabled={extOn("github-import")}
+                onStage={(paths) => setStaged((prev) => [...new Set([...prev, ...paths])])}
+                onUnstage={(paths) => setStaged((prev) => prev.filter((p) => !paths.includes(p)))}
+                onCommit={handleCommit}
+                onDiscard={(path) => {
+                  setNodes((prev) => discardChange(prev, scBase, path));
+                  setStaged((prev) => prev.filter((p) => p !== path));
+                  flash(`Discarded changes in ${path}`);
+                }}
+                onRestoreFromCommit={(commit, path) => {
+                  setNodes((prev) => restoreFromCommit(prev, commit, path));
+                  flash(`Restored ${path} from commit`);
+                }}
+                onOpenFile={(path) => openPath(path)}
+                onImport={handleImport}
+              />
+            )}
             {view === "outline" && (
               <OutlinePanel node={activeNode} onJump={(line) => setJumpTo({ line, nonce: Date.now() })} />
             )}
@@ -458,17 +915,83 @@ export default function EditorApp() {
             {view === "history" && (
               <HistoryPanel
                 snapshots={snapshots}
-                onSnapshot={takeSnapshot}
+                onSnapshot={() => takeSnapshot()}
                 onRestore={restoreSnapshot}
                 onDelete={(s) => setSnapshots((prev) => prev.filter((x) => x.id !== s.id))}
                 onDiff={setDiffSnapshot}
               />
             )}
             {view === "assistant" && (
-              <AssistantPanel activeNode={activeNode} onApplyCode={applyAssistantCode} />
+              <AssistantPanel
+                nodes={nodes}
+                activeNode={activeNode}
+                onApplyCode={applyAssistantCode}
+                onApplyProposals={applyAgentProposals}
+              />
+            )}
+            {view === "debug" && (
+              <DebugPanel
+                node={activeNode}
+                breakpoints={activeBreakpoints}
+                onToggleBreakpoint={toggleBreakpoint}
+                onJumpToLine={(line) => setJumpTo({ line, nonce: Date.now() })}
+                onPauseLine={setDebugLine}
+              />
+            )}
+            {view === "tests" && (
+              <TestsPanel nodes={nodes} onOpenFile={(path) => openPath(path)} />
+            )}
+            {view === "tasks" && (
+              <TasksPanel
+                nodes={nodes}
+                automations={automations}
+                onAutomations={setAutomations}
+                onRunAutomation={runAutomation}
+                onRunScript={runScript}
+              />
+            )}
+            {view === "extensions" && (
+              <ExtensionsPanel
+                state={extensions}
+                onToggle={(id) => setExtensions((prev) => toggleExtension(prev, id))}
+              />
+            )}
+            {view === "comments" && (
+              <CommentsPanel
+                comments={comments}
+                activePath={activeNode?.path ?? null}
+                cursorLine={cursor.line}
+                onAdd={(text) => {
+                  if (!activeNode) return;
+                  setComments((prev) => addComment(prev, activeNode.path, cursor.line, text));
+                  flash("Comment added");
+                }}
+                onDelete={(id) => setComments((prev) => prev.filter((c) => c.id !== id))}
+                onToggleResolved={(id) =>
+                  setComments((prev) =>
+                    prev.map((c) => (c.id === id ? { ...c, resolved: !c.resolved } : c)),
+                  )
+                }
+                onOpen={(path, line) => openPath(path, line)}
+              />
             )}
             {view === "settings" && (
-              <SettingsPanel settings={settings} theme={theme} onSettings={setSettings} onTheme={setTheme} />
+              <SettingsPanel
+                settings={settings}
+                theme={theme}
+                themes={availableThemes}
+                onSettings={setSettings}
+                onTheme={setTheme}
+                keybindings={keybindings}
+                onKeybindings={setKeybindings}
+                uiLang={uiLang}
+                onUiLang={(l) => {
+                  setUiLang(l);
+                  if (l === "bn" && !extOn("language-bn")) {
+                    flash("Enable the বাংলা Language pack in Extensions to switch the UI.");
+                  }
+                }}
+              />
             )}
           </aside>
         )}
@@ -497,26 +1020,64 @@ export default function EditorApp() {
             {openTabs.length === 0 && <span className="muted pad">No file open</span>}
           </div>
 
+          {activeNode && !zen && (
+            <div className="breadcrumbs" aria-label="Breadcrumbs">
+              {activeNode.path.split("/").map((part, i, arr) => (
+                <span key={i}>
+                  {i === arr.length - 1 ? <b>{part}</b> : part}
+                  {i < arr.length - 1 && <span className="crumb-sep"> › </span>}
+                </span>
+              ))}
+              {cursorSymbol && <span>› ƒ {cursorSymbol}</span>}
+              <span style={{ flex: 1 }} />
+              <button className="btn small" onClick={formatActive} title={`Format document (${keybindings.format})`}>
+                {t(lang, "format")}
+              </button>
+              <button className="btn small" onClick={renameSymbolAtCursor}>Rename symbol</button>
+              <button className="btn small" onClick={goToDefinition}>Definition</button>
+              <button className="btn small" onClick={showReferences}>References</button>
+              <button className="btn small" onClick={() => showView("comments")}>
+                💬 {commentsForFile(comments, activeNode.path).filter((c) => !c.resolved).length}
+              </button>
+            </div>
+          )}
+
           <div className="editor-split">
             {activeNode ? (
-              <CodeEditor
-                node={activeNode}
-                settings={settings}
-                textareaRef={textareaRef}
-                jumpTo={jumpTo}
-                onChange={(content) =>
-                  setNodes((prev) => updateContent(prev, activeNode.id, content))
-                }
-                onCursor={(line, col) => setCursor({ line, col })}
-              />
+              richOpen && richApplicable ? (
+                <RichView
+                  node={activeNode}
+                  onChange={(content) =>
+                    setNodes((prev) => updateContent(prev, activeNode.id, content))
+                  }
+                  onClose={() => setRichOpen(false)}
+                />
+              ) : (
+                <CodeEditor
+                  node={activeNode}
+                  settings={settings}
+                  textareaRef={textareaRef}
+                  jumpTo={jumpTo}
+                  onChange={(content) =>
+                    setNodes((prev) => updateContent(prev, activeNode.id, content))
+                  }
+                  onCursor={(line, col) => setCursor({ line, col })}
+                  breakpoints={activeBreakpoints}
+                  onToggleBreakpoint={toggleBreakpoint}
+                  debugLine={debugLine}
+                  commentLines={activeCommentLines}
+                  snippetPacks={snippetPacks}
+                />
+              )
             ) : (
               <div className="welcome">
                 <div className="card">
                   <div className="logo-mark" style={{ width: 56, height: 56, fontSize: 28, margin: "0 auto" }}>W</div>
                   <h1>WHYTRL Code</h1>
                   <p className="muted">
-                    A WHYTRL product. Open a file from the Explorer, or press{" "}
-                    <span className="kbd">Ctrl+K</span> for commands.
+                    A WHYTRL product, v3.0. Open a file from the Explorer, or press{" "}
+                    <span className="kbd">{keybindings.palette}</span> for commands.{" "}
+                    <span className="kbd">{keybindings.inlineEdit}</span> inline-edits a selection.
                   </p>
                   <button className="btn primary" onClick={() => openPath("index.html")}>
                     Open starter project
@@ -559,7 +1120,10 @@ export default function EditorApp() {
 
       {!zen && (
         <footer className="statusbar">
-          <span>WHYTRL Code v2.0</span>
+          <span>WHYTRL Code v3.0</span>
+          <button onClick={() => showView("source")} title="Local source control">
+            ⑂ {changes.length} change{changes.length === 1 ? "" : "s"}
+          </button>
           <button onClick={() => { setBottomOpen(true); setBottomTab("problems"); }}>
             ✖ {errorCount} ⚠ {problems.filter((p) => p.severity === "warning").length}
           </button>
@@ -571,7 +1135,7 @@ export default function EditorApp() {
               <span>{languageOf(activeNode.path)}</span>
             </>
           )}
-          <span>{THEMES.find((t) => t.id === theme)?.name}</span>
+          <span>{availableThemes.find((th) => th.id === theme)?.name}</span>
           <span className="hide-mobile">A WHYTRL product</span>
         </footer>
       )}
@@ -589,6 +1153,36 @@ export default function EditorApp() {
       {aboutOpen && <AboutDialog onClose={() => setAboutOpen(false)} />}
       {diffSnapshot && (
         <DiffDialog snapshot={diffSnapshot} current={nodes} onClose={() => setDiffSnapshot(null)} />
+      )}
+      {inlineEdit && activeNode && (
+        <InlineEditDialog
+          selection={inlineEdit.text}
+          path={activeNode.path}
+          lang={lang}
+          onAccept={acceptInlineEdit}
+          onClose={() => setInlineEdit(null)}
+        />
+      )}
+      {refsDialog && (
+        <div className="overlay" onClick={() => setRefsDialog(null)}>
+          <div className="palette" onClick={(e) => e.stopPropagation()}>
+            <div className="pad" style={{ fontWeight: 600 }}>{refsDialog.title}</div>
+            <div className="items">
+              {refsDialog.items.map((item, i) => (
+                <button
+                  key={i}
+                  onClick={() => {
+                    openPath(item.path, item.line);
+                    setRefsDialog(null);
+                  }}
+                >
+                  <span>{item.path}:{item.line}</span>
+                  {item.text && <span className="hint">{item.text}</span>}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
       )}
       {gotoOpen && (
         <div className="overlay" onClick={() => setGotoOpen(false)}>

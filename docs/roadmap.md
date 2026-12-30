@@ -1,9 +1,14 @@
 # WHYTRL Code — Roadmap
 
 WHYTRL Code is a product of WHYTRL (Why Technology And Research Labs).
-Version 2.0 is the current web editor described in the
-[README](../README.md). This roadmap lists where the product is planned to
-go next.
+Version 3.0 is the current web editor described in the
+[README](../README.md) — it added Ask/Plan/Agent assistant modes with
+@file/@codebase context and diff-reviewed multi-file edits, inline edit,
+local source control with GitHub import, a JavaScript debugger, built-in
+extension packs, formatter/rename/references/folding/multi-cursor, a test
+runner, rich file views, tasks/automations, line comments, share-by-link,
+a shortcuts editor, and a বাংলা UI option. This roadmap lists where the
+product is planned to go next.
 
 **How to read this document:** everything below is *planned*, not
 available. There are no dates here, because we would rather ship something
@@ -58,21 +63,24 @@ editor once cloud sync exists.
 
 *Status: planned, not yet available. There is no Android app today.*
 
-### 6. Extensions
+### 6. Third-party extensions
 
-An extension system so the community can add languages, themes, snippets,
-and tools without forking the editor. This needs a stable, sandboxed
-extension API designed up front, so it comes after the core platforms.
+v3.0 ships built-in extension packs (formatter, Lint+, snippet packs,
+themes, বাংলা UI, GitHub import, test runner). The next step is a stable,
+sandboxed extension API so the community can add languages, themes,
+snippets, and tools without forking the editor.
 
-*Status: planned, not yet available.*
+*Status: built-in packs available in v3.0; third-party API planned.*
 
-### 7. Git integration
+### 7. Full Git integration
 
-Clone, commit, push, and pull from inside the editor, so a workspace can
-connect directly to a repository (including this one). Depends on account
-and credential handling being done properly first.
+v3.0 ships honest local source control (stage/commit/history in browser
+storage) and import from public GitHub repositories. Full Git — clone,
+branch, push, pull with credentials — depends on account and credential
+handling being done properly first.
 
-*Status: planned, not yet available.*
+*Status: local source control + GitHub import available in v3.0; full Git
+planned.*
 
 ## Ongoing, alongside the phases
 

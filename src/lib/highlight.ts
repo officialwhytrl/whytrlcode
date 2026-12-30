@@ -46,6 +46,7 @@ function highlightGeneric(code: string, ext: string): string {
   );
   let out = "";
   let last = 0;
+  let bracketDepth = 0;
   let m: RegExpExecArray | null;
   while ((m = tokenRe.exec(code)) !== null) {
     out += escapeHtml(code.slice(last, m.index));
@@ -59,6 +60,15 @@ function highlightGeneric(code: string, ext: string): string {
       else if (/^\s*\(/.test(after)) out += `<span class="tok-function">${escapeHtml(word)}</span>`;
       else if (/^[A-Z]/.test(word)) out += `<span class="tok-type">${escapeHtml(word)}</span>`;
       else out += escapeHtml(word);
+    } else if (m[5]) {
+      const ch = m[5];
+      if ("([{".includes(ch)) {
+        out += `<span class="tok-bracket-${bracketDepth % 4}">${escapeHtml(ch)}</span>`;
+        bracketDepth += 1;
+      } else {
+        bracketDepth = Math.max(0, bracketDepth - 1);
+        out += `<span class="tok-bracket-${bracketDepth % 4}">${escapeHtml(ch)}</span>`;
+      }
     }
     last = m.index + m[0].length;
   }

@@ -72,9 +72,23 @@ how it looks, that logic belongs in `src/lib`.
 | `zip.ts`          | Minimal ZIP writer (STORE method, no compression) with its own CRC-32, so workspace export needs no third-party dependency. See "ZIP writer". |
 | `storage.ts`      | localStorage persistence helpers (namespaced keys, JSON load/save with safe fallbacks). See "Persistence". |
 | `assistant.ts`    | WHYTRL AI Assistant logic: action/language types, the local-mode analyzer (built-in heuristics in বাংলা and English), and request/response shaping shared by the panel and the server route. |
+| `agent.ts`        | Ask/Plan/Agent logic: @file/@codebase mention parsing, codebase context building, local plan generation, real local multi-file edit proposals + apply, and inline-edit transforms. |
+| `sourceControl.ts`| Local source control: change computation vs a base snapshot, stage/commit, restore/discard per file. Browser-storage only — not Git. |
+| `githubImport.ts` | Import a public GitHub repo (unauthenticated API + raw files, caps, binary skips, honest rate-limit errors). |
+| `debugger.ts`     | JavaScript debugger core: line instrumentation with async pause points, breakpoints/step/continue, locals capture, watch evaluation, runaway guards. |
+| `formatter.ts`    | Basic formatter for JS/TS/JSON/HTML/CSS/Markdown (reindent + cleanup, idempotent; Python indent preserved). |
+| `symbols.ts`      | Word-at-cursor, go-to-definition, find-references, workspace rename symbol. |
+| `testRunner.ts`   | Discovers `*.test.js` etc. and runs sync `test()`/`expect()`/`assert` tests in-page with per-test results. |
+| `extensions.ts`   | Built-in extension pack definitions and enable/disable state. |
+| `richViews.ts`    | CSV parsing, hex-color finding/replacing, image detection, Markdown plain-text round-trip for rendered editing. |
+| `tasks.ts`        | `package.json` script parsing and saved automations (step sequences). |
+| `share.ts`        | Workspace share encoding (URL hash / share file) and line comments. |
+| `keybindings.ts`  | Rebindable shortcut definitions, matching, conflict detection. |
+| `i18n.ts`         | English/বাংলা UI strings for the main chrome. |
 
 `src/data/starter.ts` holds the starter project every new workspace begins
-with (`index.html`, `style.css`, `script.js`, `src/main.py`,
+with (`index.html`, `style.css`, `script.js`, `script.test.js`,
+`package.json`, `data.json`, `data.csv`, `src/main.py`,
 `src/main.cpp`, `README.md`) as plain `WorkspaceNode` data.
 
 ## Data flow
@@ -114,7 +128,8 @@ replace — nothing is applied to files automatically.
 
 ## Persistence
 
-Files, open tabs, settings, theme, and version-history snapshots are saved
+Files, open tabs, settings, theme, snapshots, local commits, comments,
+extension state, keybindings, automations, and breakpoints are saved
 in the browser's **localStorage** under a `whytrl-code:` key prefix
 (`storage.ts`). Saves are best-effort: if storage is full or unavailable,
 editing continues in memory rather than crashing.

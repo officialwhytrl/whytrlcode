@@ -2,12 +2,20 @@
 
 import { useMemo, useState } from "react";
 import { outlineOf } from "@/lib/outline";
+import {
+  findConflicts,
+  normalizeCombo,
+  type KeyAction,
+} from "@/lib/keybindings";
+import type { LineComment } from "@/lib/share";
+import type { UiLang } from "@/lib/i18n";
 import type { Problem } from "@/lib/problems";
 import { searchWorkspace, type SearchMatch } from "@/lib/search";
 import {
   THEMES,
   type EditorSettings,
   type Snapshot,
+  type Theme,
   type ThemeId,
   type WorkspaceNode,
 } from "@/lib/types";
@@ -169,12 +177,33 @@ export function HistoryPanel({ snapshots, onSnapshot, onRestore, onDelete, onDif
 interface SettingsProps {
   settings: EditorSettings;
   theme: ThemeId;
+  /** Themes available (Themes+ pack adds Ocean/Rose). */
+  themes?: Theme[];
   onSettings: (settings: EditorSettings) => void;
   onTheme: (theme: ThemeId) => void;
+  keybindings?: Record<KeyAction, string>;
+  onKeybindings?: (bindings: Record<KeyAction, string>) => void;
+  uiLang?: UiLang;
+  onUiLang?: (lang: UiLang) => void;
 }
 
-export function SettingsPanel({ settings, theme, onSettings, onTheme }: SettingsProps) {
+const KEY_ACTIONS: { id: KeyAction; label: string }[] = [
+  { id: "palette", label: "Command palette" },
+  { id: "inlineEdit", label: "Inline edit (selection)" },
+  { id: "terminal", label: "Toggle terminal" },
+  { id: "sidebar", label: "Toggle sidebar" },
+  { id: "snapshot", label: "Take snapshot" },
+  { id: "format", label: "Format document" },
+  { id: "debug", label: "Open debugger" },
+];
+
+export function SettingsPanel({
+  settings, theme, themes, onSettings, onTheme,
+  keybindings, onKeybindings, uiLang, onUiLang,
+}: SettingsProps) {
   const set = (patch: Partial<EditorSettings>) => onSettings({ ...settings, ...patch });
+  const availableThemes = themes ?? THEMES;
+  const conflicts = keybindings ? findConflicts(keybindings) : [];
   return (
     <>
       <h3>Settings</h3>
@@ -187,11 +216,21 @@ export function SettingsPanel({ settings, theme, onSettings, onTheme }: Settings
             value={theme}
             onChange={(e) => onTheme(e.target.value as ThemeId)}
           >
-            {THEMES.map((t) => (
+            {availableThemes.map((t) => (
               <option key={t.id} value={t.id}>{t.name}</option>
             ))}
           </select>
         </label>
+        {onUiLang && (
+          <div>
+            <p className="muted" style={{ margin: "0 0 .3rem" }}>UI language / ইন্টারফেসের ভাষা</p>
+            <div className="seg" role="group" aria-label="UI language">
+              <button className={uiLang !== "bn" ? "active" : ""} onClick={() => onUiLang("en")}>EN</button>
+              <button className={uiLang === "bn" ? "active" : ""} onClick={() => onUiLang("bn")}>বাংলা</button>
+            </div>
+            <p className="muted">বাংলা UI needs the Language pack extension enabled.</p>
+          </div>
+        )}
         <label className="muted">
           Font size: {settings.fontSize}px
           <input
@@ -222,15 +261,114 @@ export function SettingsPanel({ settings, theme, onSettings, onTheme }: Settings
           <input type="checkbox" checked={settings.lineNumbers} onChange={(e) => set({ lineNumbers: e.target.checked })} />
           Line numbers
         </label>
-        <div>
-          <p className="muted" style={{ marginBottom: ".3rem" }}>Keyboard</p>
-          <p className="muted" style={{ lineHeight: 1.9, margin: 0 }}>
-            <span className="kbd">Ctrl+K</span> command palette<br />
-            <span className="kbd">Ctrl+`</span> terminal · <span className="kbd">Ctrl+B</span> sidebar<br />
-            <span className="kbd">Alt+↑/↓</span> move line · <span className="kbd">Shift+Alt+↓</span> duplicate<br />
-            <span className="kbd">Ctrl+Shift+K</span> delete line · <span className="kbd">Ctrl+S</span> snapshot
-          </p>
-        </div>
+        {keybindings && onKeybindings && (
+          <div>
+            <p className="muted" style={{ marginBottom: ".3rem" }}>
+              Keyboard shortcuts (edit + Enter to rebind)
+            </p>
+            {KEY_ACTIONS.map((a) => (
+              <div key={a.id} className="row" style={{ marginBottom: ".3rem" }}>
+                <span className="muted" style={{ flex: 1 }}>{a.label}</span>
+                <input
+                  className="field"
+                  style={{ width: 130 }}
+                  defaultValue={keybindings[a.id]}
+                  key={keybindings[a.id]}
+                  aria-label={`Shortcut for ${a.label}`}
+                  onKeyDown={(e) => {
+                    if (e.key !== "Enter") return;
+                    const combo = normalizeCombo((e.target as HTMLInputElement).value);
+                    if (combo) onKeybindings({ ...keybindings, [a.id]: combo });
+                    else (e.target as HTMLInputElement).value = keybindings[a.id];
+                  }}
+                />
+              </div>
+            ))}
+            {conflicts.length > 0 && (
+              <p className="err" style={{ margin: 0 }}>
+                Conflicting shortcuts: {conflicts.join(", ")}
+              </p>
+            )}
+            <p className="muted" style={{ lineHeight: 1.9 }}>
+              <span className="kbd">Ctrl+D</span> multi-cursor ·{" "}
+              <span className="kbd">Ctrl+Alt+[</span> fold ·{" "}
+              <span className="kbd">Alt+↑/↓</span> move line ·{" "}
+              <span className="kbd">Shift+Alt+↓</span> duplicate ·{" "}
+              <span className="kbd">Ctrl+Shift+K</span> delete line
+            </p>
+          </div>
+        )}
+      </div>
+    </>
+  );
+}
+
+/* ---------------- Line comments ---------------- */
+
+interface CommentsProps {
+  comments: LineComment[];
+  activePath: string | null;
+  cursorLine: number;
+  onAdd: (text: string) => void;
+  onDelete: (id: string) => void;
+  onToggleResolved: (id: string) => void;
+  onOpen: (path: string, line: number) => void;
+}
+
+export function CommentsPanel({
+  comments, activePath, cursorLine, onAdd, onDelete, onToggleResolved, onOpen,
+}: CommentsProps) {
+  const [draft, setDraft] = useState("");
+  const sorted = [...comments].sort((a, b) => b.createdAt - a.createdAt);
+  return (
+    <>
+      <h3>Comments</h3>
+      <div className="pad" style={{ display: "flex", flexDirection: "column", gap: ".5rem" }}>
+        <p className="muted" style={{ margin: 0 }}>
+          Line comments are stored in this workspace (share by link/file to
+          collaborate — not real-time multiplayer).
+        </p>
+        {activePath ? (
+          <>
+            <input
+              className="field"
+              placeholder={`Comment on ${activePath}:${cursorLine}…`}
+              value={draft}
+              onChange={(e) => setDraft(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && draft.trim()) { onAdd(draft.trim()); setDraft(""); }
+              }}
+            />
+            <button
+              className="btn small primary"
+              disabled={!draft.trim()}
+              onClick={() => { onAdd(draft.trim()); setDraft(""); }}
+            >
+              Add comment at line {cursorLine}
+            </button>
+          </>
+        ) : (
+          <p className="muted" style={{ margin: 0 }}>Open a file to comment on a line.</p>
+        )}
+      </div>
+      <div className="scroll">
+        {sorted.length === 0 && <p className="muted pad">No comments yet.</p>}
+        {sorted.map((c) => (
+          <div key={c.id} className="pad" style={{ borderBottom: "1px solid var(--border)", opacity: c.resolved ? 0.55 : 1 }}>
+            <button className="result-row" onClick={() => onOpen(c.path, c.line)}>
+              💬 {c.path}:{c.line}
+              <code>{c.text}</code>
+            </button>
+            <div className="row">
+              <span className="muted">{new Date(c.createdAt).toLocaleString()}</span>
+              <span style={{ flex: 1 }} />
+              <button className="btn small" onClick={() => onToggleResolved(c.id)}>
+                {c.resolved ? "Reopen" : "Resolve"}
+              </button>
+              <button className="btn small" onClick={() => onDelete(c.id)}>Delete</button>
+            </div>
+          </div>
+        ))}
       </div>
     </>
   );

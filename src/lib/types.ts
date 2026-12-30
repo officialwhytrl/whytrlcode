@@ -24,12 +24,14 @@ export interface EditorSettings {
   lineNumbers: boolean;
 }
 
-export type ThemeId = "midnight" | "nebula" | "solarized" | "daylight" | "ember";
+export type ThemeId = "midnight" | "nebula" | "solarized" | "daylight" | "ember" | "ocean" | "rose";
 
 export interface Theme {
   id: ThemeId;
   name: string;
   dark: boolean;
+  /** True when the theme ships with the Themes+ extension pack. */
+  extension?: boolean;
 }
 
 export const THEMES: Theme[] = [
@@ -38,6 +40,8 @@ export const THEMES: Theme[] = [
   { id: "solarized", name: "Solarized", dark: true },
   { id: "ember", name: "Ember", dark: true },
   { id: "daylight", name: "Daylight", dark: false },
+  { id: "ocean", name: "Ocean (Themes+)", dark: true, extension: true },
+  { id: "rose", name: "Rose (Themes+)", dark: false, extension: true },
 ];
 
 export const DEFAULT_SETTINGS: EditorSettings = {
@@ -89,6 +93,15 @@ export function languageOf(path: string): string {
       return "Markdown";
     case "json":
       return "JSON";
+    case "csv":
+      return "CSV";
+    case "png":
+    case "jpg":
+    case "jpeg":
+    case "gif":
+    case "webp":
+    case "svg":
+      return "Image";
     default:
       return "Plain Text";
   }

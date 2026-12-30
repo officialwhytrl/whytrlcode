@@ -44,11 +44,44 @@ const KEYWORD_COMPLETIONS: Record<string, string[]> = {
   html: "div span p a img button input form section header footer main nav ul li h1 h2".split(" "),
 };
 
+export interface CompletionOptions {
+  /** Enabled snippet extension packs: "react" | "python" | "cpp". */
+  snippetPacks?: string[];
+}
+
+const PACK_SNIPPETS: Record<string, { exts: string[]; snippets: Completion[] }> = {
+  react: {
+    exts: ["js", "tsx", "ts"],
+    snippets: [
+      { label: "rfc", insert: "export default function $1() {\n  return (\n    <div>$2</div>\n  );\n}", kind: "snippet", detail: "React component (pack)" },
+      { label: "usestate", insert: "const [$1, set$2] = useState($3);", kind: "snippet", detail: "useState (pack)" },
+      { label: "useeffect", insert: "useEffect(() => {\n  $1\n}, []);", kind: "snippet", detail: "useEffect (pack)" },
+    ],
+  },
+  python: {
+    exts: ["py"],
+    snippets: [
+      { label: "dataclass", insert: "from dataclasses import dataclass\n\n\n@dataclass\nclass $1:\n    $2", kind: "snippet", detail: "dataclass (pack)" },
+      { label: "tryexcept", insert: "try:\n    $1\nexcept Exception as e:\n    print(e)", kind: "snippet", detail: "try/except (pack)" },
+      { label: "listcomp", insert: "[$1 for $2 in $3]", kind: "snippet", detail: "list comprehension (pack)" },
+    ],
+  },
+  cpp: {
+    exts: ["cpp"],
+    snippets: [
+      { label: "forrange", insert: "for (const auto& $1 : $2) {\n    $3\n}", kind: "snippet", detail: "range for (pack)" },
+      { label: "classcpp", insert: "class $1 {\npublic:\n    $1();\nprivate:\n    $2\n};", kind: "snippet", detail: "class (pack)" },
+      { label: "vec", insert: "std::vector<$1> $2;", kind: "snippet", detail: "vector (pack)" },
+    ],
+  },
+};
+
 /** Completions for the word being typed, from snippets, keywords and file symbols. */
 export function completionsFor(
   path: string,
   content: string,
   prefix: string,
+  options: CompletionOptions = {},
 ): Completion[] {
   if (!prefix) return [];
   const ext = extensionOf(path);
@@ -58,6 +91,13 @@ export function completionsFor(
 
   for (const snip of SNIPPETS[key] ?? []) {
     if (snip.label.startsWith(lower)) out.push(snip);
+  }
+  for (const packId of options.snippetPacks ?? []) {
+    const pack = PACK_SNIPPETS[packId];
+    if (!pack || !pack.exts.includes(key)) continue;
+    for (const snip of pack.snippets) {
+      if (snip.label.startsWith(lower)) out.push(snip);
+    }
   }
   for (const kw of KEYWORD_COMPLETIONS[key] ?? []) {
     if (kw.toLowerCase().startsWith(lower) && kw !== prefix) {
