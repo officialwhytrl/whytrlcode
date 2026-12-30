@@ -336,3 +336,9 @@ input, select, textarea { font: inherit; }
   padding: .5rem .7rem; font-family: ui-monospace, Consolas, monospace;
   font-size: 12px; white-space: pre-wrap; max-height: 220px; overflow: auto;
 }
+
+/* ---------- extensions (v3.1) ---------- */
+.ext-readme h1, .ext-readme h2, .ext-readme h3 { font-size: .95rem; margin: .6rem 0 .3rem; }
+.ext-readme pre { overflow: auto; background: var(--bg); border: 1px solid var(--border); border-radius: 7px; padding: .5rem; }
+.ext-readme code { background: var(--bg3); border-radius: 4px; padding: 0 .25rem; }
+.ext-readme a { color: var(--accent2); }

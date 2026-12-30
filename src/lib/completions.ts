@@ -44,9 +44,18 @@ const KEYWORD_COMPLETIONS: Record<string, string[]> = {
   html: "div span p a img button input form section header footer main nav ul li h1 h2".split(" "),
 };
 
+export interface ContributedSnippet {
+  language: string;
+  prefix: string;
+  body: string | string[];
+  description?: string;
+}
+
 export interface CompletionOptions {
   /** Enabled snippet extension packs: "react" | "python" | "cpp". */
   snippetPacks?: string[];
+  /** Snippets contributed by installed extensions (manifest contributes.snippets). */
+  extraSnippets?: ContributedSnippet[];
 }
 
 const PACK_SNIPPETS: Record<string, { exts: string[]; snippets: Completion[] }> = {
@@ -97,6 +106,18 @@ export function completionsFor(
     if (!pack || !pack.exts.includes(key)) continue;
     for (const snip of pack.snippets) {
       if (snip.label.startsWith(lower)) out.push(snip);
+    }
+  }
+  const langIds = new Set([key, ext, key === "js" ? "javascript" : key, key === "py" ? "python" : key, key === "md" ? "markdown" : key]);
+  for (const snip of options.extraSnippets ?? []) {
+    if (!langIds.has(snip.language.toLowerCase())) continue;
+    if (snip.prefix.toLowerCase().startsWith(lower)) {
+      out.push({
+        label: snip.prefix,
+        insert: Array.isArray(snip.body) ? snip.body.join("\n") : snip.body,
+        kind: "snippet",
+        detail: snip.description ?? "extension snippet",
+      });
     }
   }
   for (const kw of KEYWORD_COMPLETIONS[key] ?? []) {

@@ -1,13 +1,19 @@
 # WHYTRL Code — Roadmap
 
 WHYTRL Code is a product of WHYTRL (Why Technology And Research Labs).
-Version 3.0 is the current web editor described in the
-[README](../README.md) — it added Ask/Plan/Agent assistant modes with
+Version 3.1 is the current web editor described in the
+[README](../README.md). v3.0 added Ask/Plan/Agent assistant modes with
 @file/@codebase context and diff-reviewed multi-file edits, inline edit,
-local source control with GitHub import, a JavaScript debugger, built-in
-extension packs, formatter/rename/references/folding/multi-cursor, a test
-runner, rich file views, tasks/automations, line comments, share-by-link,
-a shortcuts editor, and a বাংলা UI option. This roadmap lists where the
+local source control with GitHub import, a JavaScript debugger,
+formatter/rename/references/folding/multi-cursor, a test runner, rich
+file views, tasks/automations, line comments, share-by-link, a shortcuts
+editor, and a বাংলা UI option. v3.1 turned the v3.0 built-in extension
+packs into a real extension system: the built-in WHYTRL Extension
+Gallery (15 extensions), third-party `.whyext` packages installable from
+file/URL, a `package.json`-style manifest with contribution points and
+lazy activation events, and a sandboxed Web Worker extension host with a
+permissions consent prompt — see the
+[extension developer guide](extensions.md). This roadmap lists where the
 product is planned to go next.
 
 **How to read this document:** everything below is *planned*, not
@@ -63,30 +69,49 @@ editor once cloud sync exists.
 
 *Status: planned, not yet available. There is no Android app today.*
 
-### 6. Third-party extensions
+### 6. Hosted extension gallery and richer extension API
 
-v3.0 ships built-in extension packs (formatter, Lint+, snippet packs,
-themes, বাংলা UI, GitHub import, test runner). The next step is a stable,
-sandboxed extension API so the community can add languages, themes,
-snippets, and tools without forking the editor.
+The extension system itself shipped in v3.1: the built-in WHYTRL
+Extension Gallery (15 extensions, including the 9 former v3.0 packs),
+third-party `.whyext` packages installable from file or URL, declarative
+VS Code theme/snippet/language import (VS Code *code* extensions are not
+compatible — different API and host), and a sandboxed Web Worker host
+with lazy activation and a permissions consent prompt. See
+[extensions.md](extensions.md).
 
-*Status: built-in packs available in v3.0; third-party API planned.*
+What remains planned:
+
+- A **hosted WHYTRL Gallery** where publishers can submit `.whyext`
+  packages for others to browse and install from inside the editor —
+  today the Gallery is built in and sharing is by file/URL.
+- **Signing and review** of submitted extensions.
+- **Auto-update checks** against the hosted Gallery.
+- A **richer API**: diagnostics, hover, and formatting providers.
+- **Extension packs and dependencies.**
+- **Workspace trust** controls for when extension code may activate.
+
+*Status: built-in Gallery, third-party `.whyext` install, and the worker
+host are available in v3.1; the hosted Gallery and the items above are
+planned, not yet available. There is no hosted marketplace, and no
+download/rating numbers exist to report.*
 
 ### 7. Full Git integration
 
-v3.0 ships honest local source control (stage/commit/history in browser
-storage) and import from public GitHub repositories. Full Git — clone,
-branch, push, pull with credentials — depends on account and credential
-handling being done properly first.
+Since v3.0, WHYTRL Code ships honest local source control
+(stage/commit/history in browser storage) and import from public GitHub
+repositories. Full Git — clone, branch, push, pull with credentials —
+depends on account and credential handling being done properly first.
 
-*Status: local source control + GitHub import available in v3.0; full Git
-planned.*
+*Status: local source control + GitHub import available since v3.0; full
+Git planned.*
 
 ## Ongoing, alongside the phases
 
 - More languages: highlighting, snippets, outline, and checks for
   additional file types.
-- More themes, and eventually user-defined themes.
+- More themes. (User-defined themes arrived with the v3.1 extension
+  system: any extension can contribute a theme, and declarative VS Code
+  themes can be imported.)
 - Assistant improvements in বাংলা and English, keeping the honest
   local-mode/AI-mode labeling.
 - Accessibility and performance work as the editor grows.

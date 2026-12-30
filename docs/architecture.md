@@ -49,7 +49,10 @@ shell without rewriting the editor's brain.
 React components for the editor surface: file explorer, tab bar, code
 editor (highlighted layer + input), minimap, search panel, command
 palette, outline, problems panel, terminal, output panel, preview,
-settings, version history, and the FIDARAR AI panel. Components hold
+settings, version history, the FIDARAR AI panel, and `ExtensionsPanel`
+(the Ctrl+Shift+X Extensions view: Gallery search/categories/filters,
+extension details page, install/enable/disable/uninstall/update, and
+install-from-file/URL). Components hold
 *view* state (what is open, what is focused) and call `src/lib` functions
 for every *domain* operation (creating files, searching, running,
 exporting). If a component needs to know how something works rather than
@@ -79,7 +82,11 @@ how it looks, that logic belongs in `src/lib`.
 | `formatter.ts`    | Basic formatter for JS/TS/JSON/HTML/CSS/Markdown (reindent + cleanup, idempotent; Python indent preserved). |
 | `symbols.ts`      | Word-at-cursor, go-to-definition, find-references, workspace rename symbol. |
 | `testRunner.ts`   | Discovers `*.test.js` etc. and runs sync `test()`/`expect()`/`assert` tests in-page with per-test results. |
-| `extensions.ts`   | Built-in extension pack definitions and enable/disable state. |
+| `extensions.ts`   | Shared extension state helpers (the v3.0 built-in packs were migrated into the Gallery in v3.1). |
+| `extManifest.ts`  | Extension manifest model: parsing/validation of the `package.json`-style manifest (`name`, `publisher`, `version`, `engines.whytrl` semver-range check, `activationEvents`, `capabilities`, `contributes`), activation-event matching, and the contribution registry shape. |
+| `extGallery.ts`   | The built-in WHYTRL Extension Gallery: the 15 bundled extensions (9 migrated v3.0 packs + 6 new), search/categories/recommended, and installed/enabled state. |
+| `extPackage.ts`   | `.whyext` package format (ZIP: `package.json` + `main.js` + `README.md`): reading/writing packages, single-JSON-manifest install, install-from-URL, Create Extension scaffold, Package Extension export, and declarative VS Code import (`.vsix`/theme/snippet JSON — themes/snippets/languages only). |
+| `extHost.ts`      | Sandboxed extension host: Web Worker lifecycle, lazy activation, permissions consent, the async `whytrl` API over worker RPC, contribution wiring, and error isolation. See "Extension system". |
 | `richViews.ts`    | CSV parsing, hex-color finding/replacing, image detection, Markdown plain-text round-trip for rendered editing. |
 | `tasks.ts`        | `package.json` script parsing and saved automations (step sequences). |
 | `share.ts`        | Workspace share encoding (URL hash / share file) and line comments. |
@@ -129,9 +136,10 @@ replace — nothing is applied to files automatically.
 ## Persistence
 
 Files, open tabs, settings, theme, snapshots, local commits, comments,
-extension state, keybindings, automations, and breakpoints are saved
-in the browser's **localStorage** under a `whytrl-code:` key prefix
-(`storage.ts`). Saves are best-effort: if storage is full or unavailable,
+installed extensions (packages, enabled state, per-extension storage,
+granted permissions), keybindings, automations, and breakpoints are
+saved in the browser's **localStorage** under a `whytrl-code:` key
+prefix (`storage.ts`). Saves are best-effort: if storage is full or unavailable,
 editing continues in memory rather than crashing.
 
 Consequences, stated plainly:
@@ -169,6 +177,108 @@ Security properties:
   labeled as such, rather than inventing an AI response.
 - Assistant output is treated as text/code for the user to review.
   Insert/append/replace happens only on an explicit user click.
+
+## Extension system
+
+Since v3.1, WHYTRL Code has a real extension system. The developer-facing
+guide is [extensions.md](extensions.md); this section is how it is built.
+The design splits every extension into a **static** half the editor can
+wire up without running any third-party code, and a **dynamic** half that
+only ever runs inside a sandbox.
+
+### Manifest: static vs code
+
+An extension is described by a `package.json`-style manifest
+(`extManifest.ts`): `name`, `publisher`, `version`, `displayName`,
+`description`, `categories`, `icon`, `engines.whytrl`,
+`activationEvents`, `main`, `capabilities` (permissions), and
+`contributes`. Validation happens at install time, including the
+`engines.whytrl` semver range — an incompatible extension is refused
+with an explanation rather than installed broken.
+
+- **Static contributions** (`contributes`) are read from the manifest and
+  wired by the editor itself: commands → command palette + menus,
+  keybindings, themes → theme picker, snippets → autocomplete,
+  languages → file association, views → sidebar, configuration →
+  settings on the extension's details page. A purely declarative
+  extension (themes/snippets/languages, no `main`) is only this half: it
+  runs no code and requests no permissions.
+- **Dynamic code** (`main`, usually `main.js`) is the other half. It
+  never runs in the page; see "Extension host" below.
+
+### Gallery and packages
+
+`extGallery.ts` holds the **built-in WHYTRL Extension Gallery**: 15
+extensions bundled with the editor (the 9 v3.0 built-in packs migrated —
+Formatter, Lint Plus, React/Python/C++ Snippets, Themes Plus, বাংলা UI,
+GitHub Import, Test Runner — plus FIDARAR AI Prompt Pack, Bangla
+Snippets, TODO Tools, JSON Tools, Markdown Tools, and Git Helper). The
+Gallery is data inside the app, not a hosted marketplace; there are no
+download counts or ratings. `ExtensionsPanel` renders search,
+categories, Installed/Enabled/Disabled/Recommended filters, and the
+details page (README, activation events, contributions, permissions,
+Install/Enable/Disable/Uninstall/Update). Installed/enabled state
+persists in browser storage via `storage.ts`.
+
+`extPackage.ts` owns the **`.whyext` package format** — a ZIP containing
+`package.json`, `main.js` (code extensions), and `README.md` — plus
+single-JSON-manifest install, install-from-URL, the Create Extension
+scaffold (into `extensions/<name>/` in the workspace), and Package
+Extension export. It also handles **declarative VS Code import**: a
+`.vsix`, theme JSON, or snippet JSON contributes only its
+themes/snippets/languages. VS Code *code* extensions are not compatible
+with WHYTRL Code's API/host and their code is never executed; the UI
+labels imports accordingly. (Editor forks that cannot use Microsoft's
+Marketplace under its terms use alternative registries such as Open VSX;
+WHYTRL Code has its own Gallery and `.whyext` format instead. A hosted
+Gallery with submission, signing/review, and auto-update checks is
+planned — see [roadmap.md](roadmap.md).)
+
+### Contribution registry
+
+When an extension is installed and enabled, its static contributions are
+entered into a **contribution registry** keyed by extension id
+(`publisher.name`). The command palette, menus, keybinding matcher,
+theme picker, autocomplete, language association, sidebar, and settings
+UI all read from this registry alongside the built-ins, so contributed
+items behave like native ones. Disabling or uninstalling removes the
+extension's registry entries, so its commands/themes/snippets/views
+disappear immediately and completely.
+
+### Extension host (worker RPC)
+
+`extHost.ts` runs code extensions in a **sandboxed Web Worker**:
+
+- **Isolation.** The worker has no DOM and no Node.js: no page access,
+  no filesystem, no processes, no native modules, no direct network.
+  The only channel is message-passing RPC to the editor.
+- **Lazy activation.** The worker starts on the first matching
+  activation event — `onCommand:<id>`, `onLanguage:<id>`,
+  `onView:<id>`, `onStartupFinished`, or `workspaceContains:<pattern>` —
+  not at editor startup.
+- **Consent.** Before first activation, the user is shown the
+  permissions (`capabilities`) the manifest requests and must accept;
+  declining means the code never runs. API calls outside the granted
+  permissions are refused by the host.
+- **The `whytrl` API** is async RPC over that channel:
+  `commands.registerCommand`, `window.showInformationMessage` /
+  `showErrorMessage` / `showInputBox`, `editor.getSelection` /
+  `insertText` / `replaceSelection` / `getActiveFile` / `getText` /
+  `replaceAll`, `workspace.listFiles` / `readFile` (the in-browser
+  workspace only, never the user's disk), `views.setContent`,
+  `statusBar.setItem`, output channels, per-extension `storage`
+  get/set, and `configuration.get`. View content is rendered by the
+  editor as text/markdown, never as raw HTML from the extension.
+- **Lifecycle and errors.** Disable/uninstall terminates the worker and
+  removes the extension's contributions, status-bar items, and views.
+  Extension exceptions are caught at the RPC boundary, reported in the
+  extension's output channel, and isolated — a broken extension cannot
+  crash the editor or other extensions.
+
+This mirrors the terminal/assistant trust model elsewhere in this
+document: outside code gets a narrow, explicit, auditable surface —
+here, a manifest the editor validates plus an async API the host
+mediates — and nothing more.
 
 ## ZIP writer
 
@@ -246,6 +356,14 @@ are edit-only in the browser; running them requires downloading the file.
 Register the command (id, title, handler) in the palette's command list in
 `src/components`, with the handler calling the same lib functions the UI
 buttons use, so behavior stays identical across entry points.
+
+### Build an extension
+
+Most additions no longer need a fork: since v3.1, themes, snippets,
+languages, commands, keybindings, sidebar views, and settings can ship
+as an installable extension (`.whyext`), with code running sandboxed in
+the extension host. See [extensions.md](extensions.md) for the manifest
+reference and the `whytrl` API.
 
 ### Tests
 

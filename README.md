@@ -10,7 +10,7 @@ No installation is required to use the editor itself; this repository holds
 its standalone codebase (Next.js 15 + TypeScript + React 19, with no other
 runtime dependencies).
 
-Current version: **3.0**
+Current version: **3.1**
 
 ## Features
 
@@ -98,14 +98,50 @@ help             show help
 ### Themes
 
 Five built-in themes: **Midnight**, **Nebula**, **Solarized**, **Ember**,
-and **Daylight** — plus **Ocean** and **Rose** in the Themes+ extension pack.
+and **Daylight** — plus **Ocean** and **Rose** in the Themes Plus
+extension in the Gallery, and any theme an installed extension
+contributes.
 
 ### Extensions
 
-Built-in extension packs you can enable/disable, each really changing
-behavior: Formatter, Lint+ rules, React/Python/C++ snippet packs, Themes+
-(Ocean/Rose), বাংলা UI language pack, GitHub import, and the test runner.
-This is a built-in pack system, not a third-party marketplace yet.
+A real extension system, new in v3.1:
+
+- **WHYTRL Extension Gallery** built into the editor (**Ctrl+Shift+X**):
+  15 extensions — the 9 former built-in packs (Formatter, Lint Plus,
+  React/Python/C++ Snippets, Themes Plus with Ocean/Rose, বাংলা UI,
+  GitHub Import, Test Runner) plus FIDARAR AI Prompt Pack, Bangla
+  Snippets, TODO Tools, JSON Tools, Markdown Tools, and Git Helper.
+  Search, browse categories, filter Installed/Enabled/Disabled/
+  Recommended, and open a details page (README, activation events,
+  contributions, permissions) with Install/Enable/Disable/Uninstall/
+  Update. Installed state persists in browser storage.
+- **Third-party extensions:** install a `.whyext` package (or a single
+  JSON manifest) from file or URL. Extensions declare a
+  `package.json`-style manifest with an `engines.whytrl` version range
+  (incompatible extensions are refused), lazy activation events, and
+  contribution points — commands, menus, keybindings, themes, snippets,
+  languages, sidebar views, and configuration — all wired into the
+  editor.
+- **Sandboxed extension host:** code extensions run in a Web Worker
+  (no DOM, no Node) behind a permissions consent prompt, using an async
+  `whytrl` API for commands, messages, editor/workspace access, views,
+  status bar, output, storage, and configuration. Errors are isolated;
+  disabling or uninstalling terminates the host and removes its
+  contributions.
+- **Build your own:** Create Extension scaffolds an extension into your
+  workspace (`extensions/<name>/`); Package Extension exports it as a
+  `.whyext` file to share.
+- **VS Code import, honestly scoped:** importing a `.vsix`, theme JSON,
+  or snippet JSON applies only *declarative* contributions (themes,
+  snippets, languages). VS Code code extensions are **not compatible**
+  with WHYTRL Code's API/host, and there is no VS Code Marketplace
+  access. A hosted WHYTRL Gallery for publishing is planned, not
+  available yet — today the Gallery is built in and sharing is by
+  file/URL.
+
+See the [extension developer guide](docs/extensions.md) for the
+manifest reference, contribution points, activation events, the full
+`whytrl` API, permissions, and packaging.
 
 ### FIDARAR AI
 
@@ -197,7 +233,9 @@ whytrl-code/
 ```
 
 See [docs/architecture.md](docs/architecture.md) for how the code is
-organized and [docs/roadmap.md](docs/roadmap.md) for what is planned next.
+organized, [docs/extensions.md](docs/extensions.md) for building and
+installing extensions, and [docs/roadmap.md](docs/roadmap.md) for what
+is planned next.
 
 ## Honest limitations
 
@@ -221,6 +259,13 @@ organized and [docs/roadmap.md](docs/roadmap.md) for what is planned next.
   run programs on your computer.
 - **JavaScript runs in the page.** The Run button executes your own code in
   your own browser tab, with console output captured in the Output panel.
+- **Extensions are browser-local and sandboxed.** Installed extensions
+  live in browser storage on one device; code extensions run in a Web
+  Worker with no DOM/Node access, behind a permissions prompt. VS Code
+  code extensions are not compatible (declarative theme/snippet/language
+  import only), and there is no hosted marketplace yet — the Gallery is
+  built into the editor and sharing is by `.whyext` file/URL. See
+  [docs/extensions.md](docs/extensions.md).
 
 ## The WHYTRL family
 
@@ -243,7 +288,7 @@ Email: [officialwhytrl@gmail.com](mailto:officialwhytrl@gmail.com)
 **WHYTRL Code** হলো WHYTRL (Why Technology And Research Labs)-এর একটি
 প্রোডাক্ট — ব্রাউজারেই চলা একটি কোড এডিটর। এই রিপোজিটরিতে এর স্বতন্ত্র
 কোডবেস আছে (Next.js 15 + TypeScript + React 19, অন্য কোনো runtime
-dependency নেই)। বর্তমান সংস্করণ: **3.0**।
+dependency নেই)। বর্তমান সংস্করণ: **3.1**।
 
 ### যা যা আছে
 
@@ -257,7 +302,7 @@ dependency নেই)। বর্তমান সংস্করণ: **3.0**।
   (**Ctrl+D**)
 - Format document, rename symbol, go-to-definition, find references,
   breadcrumbs
-- ৫টি থিম + Themes+ pack-এ Ocean/Rose; সেটিংস, zen mode, বদলানো যায়
+- ৫টি থিম + Themes Plus extension-এ Ocean/Rose; সেটিংস, zen mode, বদলানো যায়
   এমন keyboard shortcut, বাংলা UI option
 - Outline ভিউ, Problems প্যানেল, split live preview
 - ইন্টিগ্রেটেড টার্মিনাল (`ls`, `cat`, `open`, `run`, `touch`, `mkdir`,
@@ -280,8 +325,26 @@ dependency নেই)। বর্তমান সংস্করণ: **3.0**।
   থেকে **Import from GitHub**
 - **JavaScript debugger** — breakpoint, step, watch, variables;
   **test runner** (`*.test.js`), tasks ও automations
-- **Extensions pack** — formatter, Lint+, snippet pack, themes, বাংলা UI,
-  GitHub import, test runner চালু/বন্ধ করা যায়
+- **Extensions (v3.1-এ নতুন)** — এডিটরের ভেতরেই **WHYTRL Extension
+  Gallery** (**Ctrl+Shift+X**): মোট ১৫টি extension — আগের ৯টি built-in
+  pack (Formatter, Lint Plus, React/Python/C++ Snippets, Themes Plus,
+  বাংলা UI, GitHub Import, Test Runner) আর নতুন FIDARAR AI Prompt Pack,
+  Bangla Snippets, TODO Tools, JSON Tools, Markdown Tools, Git Helper।
+  Search, category, Installed/Enabled/Disabled/Recommended filter,
+  details page (README, activation event, contribution, permission) সহ
+  Install/Enable/Disable/Uninstall/Update করা যায়; installed state
+  ব্রাউজারেই সংরক্ষিত থাকে। তৃতীয় পক্ষের extension `.whyext` ফাইল বা
+  URL থেকে install করা যায় — `package.json`-ধাঁচের manifest,
+  `engines.whytrl` version check (অসামঞ্জস্যপূর্ণ হলে install হয় না),
+  lazy activation, আর commands/menus/keybindings/themes/snippets/
+  languages/views/configuration contribution point সহ। Code extension
+  চলে sandboxed Web Worker-এ (DOM/Node নেই), permission consent prompt-এর
+  পর, async `whytrl` API দিয়ে। নিজে extension বানাতে Create Extension
+  scaffold আর Package Extension (`.whyext` export) আছে। VS Code থেকে
+  import করলে শুধু declarative theme/snippet/language আসে — VS Code-এর
+  code extension WHYTRL Code-এ চলে না, Marketplace access-ও নেই।
+  Hosted Gallery এখনো পরিকল্পনায়; আপাতত Gallery built-in আর sharing
+  ফাইল/URL দিয়ে। বিস্তারিত: [docs/extensions.md](docs/extensions.md)
 - Rich view: JSON tree, CSV table, ছবি preview, Markdown rendered edit,
   color picker; line comment ও link/file দিয়ে workspace share
 
@@ -311,6 +374,10 @@ npm run dev
   আনুমানিক, কিছু callback/method breakpoint নাও থামতে পারে।
 - অ্যাপটি Vercel-এ deploy করার জন্য প্রস্তুত, তবে এখনো কোথাও public
   ভাবে deploy করা হয়নি — কোনো public link নেই।
+- Extension থাকে ব্রাউজারের storage-এ, একটি ডিভাইসে; code extension
+  sandboxed Web Worker-এ চলে (DOM/Node নেই)। VS Code code extension
+  compatible নয় (শুধু declarative import), hosted marketplace এখনো
+  নেই — Gallery built-in, sharing `.whyext` ফাইল/URL দিয়ে।
 
 ### WHYTRL পরিবার ও যোগাযোগ
 

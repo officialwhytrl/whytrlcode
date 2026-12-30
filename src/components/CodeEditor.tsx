@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
-import { completionsFor, expandSnippet, type Completion } from "@/lib/completions";
+import { completionsFor, expandSnippet, type Completion, type ContributedSnippet } from "@/lib/completions";
 import { highlightCode } from "@/lib/highlight";
 import { extensionOf, type EditorSettings, type WorkspaceNode } from "@/lib/types";
 
@@ -17,6 +17,7 @@ interface Props {
   debugLine?: number | null;
   commentLines?: Set<number>;
   snippetPacks?: string[];
+  extraSnippets?: ContributedSnippet[];
 }
 
 const PAIRS: Record<string, string> = { "(": ")", "[": "]", "{": "}", '"': '"', "'": "'", "`": "`" };
@@ -129,7 +130,7 @@ function displayToOrig(pieces: Piece[], dOffset: number): number {
 
 export default function CodeEditor({
   node, settings, textareaRef, jumpTo, onChange, onCursor,
-  breakpoints, onToggleBreakpoint, debugLine, commentLines, snippetPacks,
+  breakpoints, onToggleBreakpoint, debugLine, commentLines, snippetPacks, extraSnippets,
 }: Props) {
   const preRef = useRef<HTMLPreElement>(null);
   const numbersRef = useRef<HTMLDivElement>(null);
@@ -234,7 +235,7 @@ export default function CodeEditor({
     const before = value.slice(0, cursor);
     const m = /[A-Za-z_$][\w$]*$/.exec(before);
     if (!m || m[0].length < 2) return setSuggestions([]);
-    setSuggestions(completionsFor(node.path, value, m[0], { snippetPacks }));
+    setSuggestions(completionsFor(node.path, value, m[0], { snippetPacks, extraSnippets }));
     setSelIdx(0);
   };
 

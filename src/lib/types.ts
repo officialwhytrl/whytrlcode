@@ -24,10 +24,11 @@ export interface EditorSettings {
   lineNumbers: boolean;
 }
 
-export type ThemeId = "midnight" | "nebula" | "solarized" | "daylight" | "ember" | "ocean" | "rose";
+/** Built-in theme ids, or `ext:<publisher>.<name>:<themeId>` for contributed themes. */
+export type ThemeId = string;
 
 export interface Theme {
-  id: ThemeId;
+  id: string;
   name: string;
   dark: boolean;
   /** True when the theme ships with the Themes+ extension pack. */

@@ -11,20 +11,27 @@ export function AboutDialog({ onClose }: { onClose: () => void }) {
           <span className="logo-mark">W</span>
           <span>
             WHYTRL Code
-            <small>A WHYTRL product · v3.0</small>
+            <small>A WHYTRL product · v3.1</small>
           </span>
         </div>
         <p>
           WHYTRL Code is a code editor by <b>WHYTRL</b> (Why Technology And Research Labs) —
           built to ask <i>why</i> and <i>how</i>, in English and বাংলা.
         </p>
+        <h3>What&apos;s new in v3.1</h3>
+        <ul style={{ lineHeight: 1.7 }}>
+          <li>VS Code-style extension system — WHYTRL Extension Gallery (Ctrl+Shift+X) with search, categories, details, install/enable/disable/uninstall/update</li>
+          <li>Real contribution points: commands, menus, keybindings, themes, snippets, languages, sidebar views, settings</li>
+          <li>Code extensions run sandboxed in a Web Worker host with lazy activation and a permissions prompt; install from .whyext file or URL, create + package your own</li>
+          <li>Declarative VS Code import (.vsix themes/snippets/languages only — code extensions are not compatible)</li>
+        </ul>
         <h3>What&apos;s new in v3.0</h3>
         <ul style={{ lineHeight: 1.7 }}>
           <li>FIDARAR AI Agent modes — Ask / Plan / Agent with @file and @codebase context, multi-file edit proposals with diff review</li>
           <li>Inline edit (Ctrl+K on a selection) with accept/reject diff</li>
           <li>Source Control panel — stage, commit, history, restore (local, in your browser) + Import from GitHub</li>
           <li>JavaScript debugger — breakpoints, step, watch expressions, variables</li>
-          <li>Extensions packs, formatter, rename symbol, go-to-definition, references, folding, multi-cursor (Ctrl+D)</li>
+          <li>Formatter, rename symbol, go-to-definition, references, folding, multi-cursor (Ctrl+D)</li>
           <li>Test runner, rich views (JSON tree, CSV table, images, Markdown, color picker), tasks &amp; automations</li>
           <li>Line comments, share workspace by link/file, keyboard shortcuts editor, বাংলা UI option</li>
         </ul>

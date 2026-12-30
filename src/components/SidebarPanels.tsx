@@ -16,7 +16,6 @@ import {
   type EditorSettings,
   type Snapshot,
   type Theme,
-  type ThemeId,
   type WorkspaceNode,
 } from "@/lib/types";
 
@@ -176,11 +175,11 @@ export function HistoryPanel({ snapshots, onSnapshot, onRestore, onDelete, onDif
 
 interface SettingsProps {
   settings: EditorSettings;
-  theme: ThemeId;
+  theme: string;
   /** Themes available (Themes+ pack adds Ocean/Rose). */
   themes?: Theme[];
   onSettings: (settings: EditorSettings) => void;
-  onTheme: (theme: ThemeId) => void;
+  onTheme: (theme: string) => void;
   keybindings?: Record<KeyAction, string>;
   onKeybindings?: (bindings: Record<KeyAction, string>) => void;
   uiLang?: UiLang;
@@ -195,6 +194,7 @@ const KEY_ACTIONS: { id: KeyAction; label: string }[] = [
   { id: "snapshot", label: "Take snapshot" },
   { id: "format", label: "Format document" },
   { id: "debug", label: "Open debugger" },
+  { id: "extensions", label: "Open Extensions" },
 ];
 
 export function SettingsPanel({
@@ -214,7 +214,7 @@ export function SettingsPanel({
             className="field"
             style={{ marginTop: ".3rem" }}
             value={theme}
-            onChange={(e) => onTheme(e.target.value as ThemeId)}
+            onChange={(e) => onTheme(e.target.value)}
           >
             {availableThemes.map((t) => (
               <option key={t.id} value={t.id}>{t.name}</option>

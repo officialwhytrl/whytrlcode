@@ -1,14 +1,34 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { starterNodes } from "@/data/starter";
 import { applyProposals, type FileProposal } from "@/lib/agent";
+import { GALLERY, type GalleryExtension } from "@/lib/extGallery";
+import { ExtensionHost } from "@/lib/extHost";
 import {
-  defaultExtensionState,
-  isEnabled,
-  toggleExtension,
-  type ExtensionState,
-} from "@/lib/extensions";
+  activationMatches,
+  collectContributions,
+  extId,
+  permissionsOf,
+} from "@/lib/extManifest";
+import {
+  packageWorkspaceExtension,
+  parseExtensionPackage,
+  scaffoldExtension,
+} from "@/lib/extPackage";
+import {
+  configValue,
+  defaultInstalled,
+  installExtension,
+  isCodeExtension,
+  isPackEnabled,
+  markConsented,
+  setExtensionConfig,
+  setExtensionEnabled,
+  setExtensionStorage,
+  uninstallExtension,
+  type InstalledExtension,
+} from "@/lib/extState";
 import {
   createFile,
   createFolder,
@@ -59,7 +79,6 @@ import {
   THEMES,
   type EditorSettings,
   type Snapshot,
-  type ThemeId,
   type WorkspaceNode,
 } from "@/lib/types";
 import { workspaceZip } from "@/lib/zip";
@@ -86,7 +105,8 @@ import TestsPanel from "./TestsPanel";
 
 type SidebarView =
   | "explorer" | "search" | "source" | "outline" | "problems" | "history"
-  | "assistant" | "debug" | "tests" | "tasks" | "extensions" | "comments" | "settings";
+  | "assistant" | "debug" | "tests" | "tasks" | "extensions" | "comments" | "settings"
+  | `extview:${string}`;
 
 const ACTIVITY: { id: SidebarView; icon: string; labelKey: string }[] = [
   { id: "explorer", icon: "🗂", labelKey: "explorer" },
@@ -109,7 +129,7 @@ export default function EditorApp() {
   const [nodes, setNodes] = useState<WorkspaceNode[]>(() => starterNodes());
   const [openIds, setOpenIds] = useState<string[]>(["f-script"]);
   const [activeId, setActiveId] = useState<string | null>("f-script");
-  const [theme, setTheme] = useState<ThemeId>("midnight");
+  const [theme, setTheme] = useState<string>("midnight");
   const [settings, setSettings] = useState<EditorSettings>(DEFAULT_SETTINGS);
   const [snapshots, setSnapshots] = useState<Snapshot[]>([]);
   const [view, setView] = useState<SidebarView>("explorer");
@@ -129,7 +149,15 @@ export default function EditorApp() {
   const [cursor, setCursor] = useState({ line: 1, col: 1 });
   const [jumpTo, setJumpTo] = useState<{ line: number; nonce: number } | null>(null);
   const [notice, setNotice] = useState("");
-  const [extensions, setExtensions] = useState<ExtensionState>(() => defaultExtensionState());
+  const [installedExts, setInstalledExts] = useState<InstalledExtension[]>(() =>
+    defaultInstalled(),
+  );
+  const [activeExtIds, setActiveExtIds] = useState<string[]>([]);
+  const [extViewContents, setExtViewContents] = useState<Record<string, string>>({});
+  const [extStatusItems, setExtStatusItems] = useState<
+    { extId: string; id: string; text: string; tooltip?: string }[]
+  >([]);
+  const hostRef = useRef<ExtensionHost | null>(null);
   const [uiLang, setUiLang] = useState<UiLang>("en");
   const [keybindings, setKeybindings] = useState<Record<KeyAction, string>>(DEFAULT_KEYBINDINGS);
   const [comments, setComments] = useState<LineComment[]>([]);
@@ -145,13 +173,57 @@ export default function EditorApp() {
     items: { path: string; line: number; text?: string }[];
   } | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const nodesRef = useRef<WorkspaceNode[]>([]);
+  const activeNodeRef = useRef<WorkspaceNode | null>(null);
+  const installedRef = useRef<InstalledExtension[]>([]);
+  const formatActiveRef = useRef<() => void>(() => {});
+  const runTestsRef = useRef<() => void>(() => {});
+  const showViewRef = useRef<(v: SidebarView) => void>(() => {});
+  const openNodeRef = useRef<(node: WorkspaceNode) => void>(() => {});
   const importInputRef = useRef<HTMLInputElement>(null);
 
-  const extOn = useCallback((id: string) => isEnabled(extensions, id), [extensions]);
+  const extOn = useCallback(
+    (name: string) => isPackEnabled(installedExts, name),
+    [installedExts],
+  );
   const lang: UiLang = extOn("language-bn") ? uiLang : "en";
+  const contributions = useMemo(
+    () => collectContributions(installedExts),
+    [installedExts],
+  );
+  const contributedThemes = useMemo(
+    () =>
+      contributions.themes
+        // Ocean/Rose ship as built-in themes gated by the Themes+ pack.
+        .filter((th) => !(th.extId === "whytrl.themes-plus" && ["ocean", "rose"].includes(th.id)))
+        .map((th) => ({
+          id: `ext:${th.extId}:${th.id}`,
+          name: th.label,
+          dark: th.uiTheme !== "vs",
+          colors: th.colors,
+        })),
+    [contributions],
+  );
   const availableThemes = useMemo(
-    () => THEMES.filter((th) => !th.extension || extOn("themes-plus")),
-    [extOn],
+    () => [
+      ...THEMES.filter((th) => !th.extension || extOn("themes-plus")),
+      ...contributedThemes,
+    ],
+    [extOn, contributedThemes],
+  );
+  const activeThemeColors = useMemo(
+    () => contributedThemes.find((th) => th.id === theme)?.colors,
+    [contributedThemes, theme],
+  );
+  const displayLanguage = useCallback(
+    (path: string) => {
+      const ext = extensionOf(path);
+      const contributed = contributions.languages.find((l) =>
+        l.extensions.some((e) => e.replace(/^\./, "").toLowerCase() === ext),
+      );
+      return contributed?.aliases?.[0] ?? contributed?.id ?? languageOf(path);
+    },
+    [contributions],
   );
 
   /* ---------- persistence ---------- */
@@ -179,10 +251,25 @@ export default function EditorApp() {
       setOpenIds(first ? [first.id] : []);
       setActiveId(first?.id ?? null);
     }
-    setTheme(loadJson<ThemeId>("theme", "midnight"));
+    setTheme(loadJson<string>("theme", "midnight"));
     setSettings(loadJson<EditorSettings>("settings", DEFAULT_SETTINGS));
     setSnapshots(loadJson<Snapshot[]>("snapshots", []));
-    setExtensions({ ...defaultExtensionState(), ...loadJson<ExtensionState>("extensions", {}) });
+    const savedExts = loadJson<InstalledExtension[] | null>("extInstalled", null);
+    if (savedExts) {
+      // Refresh built-in pack manifests from the gallery, keep user state.
+      setInstalledExts(
+        savedExts.map((ext) => {
+          const gallery = GALLERY.find((g) => extId(g.manifest) === ext.id);
+          return gallery?.builtin
+            ? { ...ext, manifest: gallery.manifest, main: gallery.main, readme: gallery.readme }
+            : ext;
+        }),
+      );
+    } else {
+      setInstalledExts(
+        defaultInstalled(loadJson<Record<string, boolean> | null>("extensions", null)),
+      );
+    }
     setUiLang(loadJson<UiLang>("uiLang", "en"));
     setKeybindings({ ...DEFAULT_KEYBINDINGS, ...loadJson<Partial<Record<KeyAction, string>>>("keybindings", {}) });
     setComments(loadJson<LineComment[]>("comments", []));
@@ -200,7 +287,7 @@ export default function EditorApp() {
   useEffect(() => { if (loaded) saveJson("theme", theme); }, [loaded, theme]);
   useEffect(() => { if (loaded) saveJson("settings", settings); }, [loaded, settings]);
   useEffect(() => { if (loaded) saveJson("snapshots", snapshots); }, [loaded, snapshots]);
-  useEffect(() => { if (loaded) saveJson("extensions", extensions); }, [loaded, extensions]);
+  useEffect(() => { if (loaded) saveJson("extInstalled", installedExts); }, [loaded, installedExts]);
   useEffect(() => { if (loaded) saveJson("uiLang", uiLang); }, [loaded, uiLang]);
   useEffect(() => { if (loaded) saveJson("keybindings", keybindings); }, [loaded, keybindings]);
   useEffect(() => { if (loaded) saveJson("comments", comments); }, [loaded, comments]);
@@ -225,12 +312,15 @@ export default function EditorApp() {
   );
   const errorCount = problems.filter((p) => p.severity === "error").length;
   const changes = useMemo(() => computeChanges(nodes, scBase), [nodes, scBase]);
-  const snippetPacks = useMemo(
+  const extraSnippets = useMemo(
     () =>
-      (["snippets-react", "snippets-python", "snippets-cpp"] as const)
-        .filter((id) => extOn(id))
-        .map((id) => id.replace("snippets-", "")),
-    [extOn],
+      contributions.snippets.map((s) => ({
+        language: s.language,
+        prefix: s.prefix,
+        body: s.body,
+        description: s.description,
+      })),
+    [contributions],
   );
   const activeBreakpoints = useMemo(
     () => new Set(activeNode ? breakpoints[activeNode.path] ?? [] : []),
@@ -263,6 +353,398 @@ export default function EditorApp() {
     setNotice(msg);
     window.setTimeout(() => setNotice(""), 4000);
   }, []);
+
+  /* ---------- extension system (v3.1) ---------- */
+  nodesRef.current = nodes;
+  activeNodeRef.current = activeNode;
+  installedRef.current = installedExts;
+
+  const extLog = useCallback((extIdValue: string, line: string) => {
+    setOutput((prev) => [...prev.slice(-300), `[${extIdValue}] ${line}`]);
+  }, []);
+
+  const getHost = useCallback((): ExtensionHost => {
+    if (hostRef.current) return hostRef.current;
+    const handler = async (
+      extIdValue: string,
+      method: string,
+      params: unknown,
+    ): Promise<unknown> => {
+      const args = (params ?? {}) as Record<string, unknown>;
+      const active = activeNodeRef.current;
+      const ta = textareaRef.current;
+      switch (method) {
+        case "window.showInformationMessage":
+          flash(String(args.message ?? ""));
+          extLog(extIdValue, String(args.message ?? ""));
+          return null;
+        case "window.showErrorMessage":
+          flash(`⚠ ${String(args.message ?? "")}`);
+          extLog(extIdValue, `ERROR: ${String(args.message ?? "")}`);
+          return null;
+        case "window.showInputBox":
+          return window.prompt(
+            String(args.prompt ?? "Input"),
+            String(args.placeHolder ?? ""),
+          );
+        case "editor.getSelection": {
+          if (!active || !ta) return "";
+          return (active.content ?? "").slice(ta.selectionStart, ta.selectionEnd);
+        }
+        case "editor.insertText": {
+          if (!active) throw new Error("No active editor");
+          const text = String(args.text ?? "");
+          const current = active.content ?? "";
+          const pos = ta ? ta.selectionStart : current.length;
+          const end = ta ? ta.selectionEnd : current.length;
+          setNodes((prev) =>
+            updateContent(prev, active.id, current.slice(0, pos) + text + current.slice(end)),
+          );
+          return null;
+        }
+        case "editor.replaceSelection": {
+          if (!active) throw new Error("No active editor");
+          const text = String(args.text ?? "");
+          const current = active.content ?? "";
+          const start = ta ? ta.selectionStart : 0;
+          const end = ta ? ta.selectionEnd : current.length;
+          setNodes((prev) =>
+            updateContent(prev, active.id, current.slice(0, start) + text + current.slice(end)),
+          );
+          return null;
+        }
+        case "editor.getActiveFile":
+          return active
+            ? { path: active.path, language: languageOf(active.path), text: active.content ?? "" }
+            : null;
+        case "editor.getText":
+          return active?.content ?? "";
+        case "editor.replaceAll": {
+          if (!active) throw new Error("No active editor");
+          setNodes((prev) => updateContent(prev, active.id, String(args.text ?? "")));
+          return null;
+        }
+        case "workspace.listFiles":
+          return nodesRef.current.filter((n) => n.type === "file").map((n) => n.path);
+        case "workspace.readFile": {
+          const node = findNode(nodesRef.current, String(args.path ?? ""));
+          return node?.type === "file" ? node.content ?? "" : null;
+        }
+        case "views.setContent":
+          setExtViewContents((prev) => ({
+            ...prev,
+            [String(args.viewId ?? "")]: String(args.content ?? ""),
+          }));
+          return null;
+        case "statusBar.setItem": {
+          const item = args as { id?: string; text?: string; tooltip?: string };
+          setExtStatusItems((prev) => [
+            ...prev.filter((i) => !(i.extId === extIdValue && i.id === item.id)),
+            { extId: extIdValue, id: String(item.id ?? "item"), text: String(item.text ?? ""), tooltip: item.tooltip },
+          ]);
+          return null;
+        }
+        case "statusBar.removeItem":
+          setExtStatusItems((prev) =>
+            prev.filter((i) => !(i.extId === extIdValue && i.id === args.id)),
+          );
+          return null;
+        case "output.appendLine":
+          extLog(extIdValue, String(args.line ?? ""));
+          return null;
+        case "output.show":
+          setBottomOpen(true);
+          setBottomTab("output");
+          return null;
+        case "storage.get": {
+          const ext = installedRef.current.find((e) => e.id === extIdValue);
+          return ext?.storage[String(args.key ?? "")] ?? null;
+        }
+        case "storage.set":
+          setInstalledExts((prev) =>
+            setExtensionStorage(prev, extIdValue, String(args.key ?? ""), args.value),
+          );
+          return null;
+        case "configuration.get": {
+          const ext = installedRef.current.find((e) => e.id === extIdValue);
+          return ext ? configValue(ext, String(args.key ?? "")) ?? null : null;
+        }
+        default:
+          throw new Error(`Unknown WHYTRL API method: ${method}`);
+      }
+    };
+    hostRef.current = new ExtensionHost(handler, extLog);
+    return hostRef.current;
+  }, [flash, extLog]);
+
+  const ensureActivated = useCallback(
+    async (ext: InstalledExtension): Promise<boolean> => {
+      if (!ext.enabled || !isCodeExtension(ext)) return false;
+      const host = getHost();
+      if (host.isActive(ext.id)) return true;
+      if (!ext.consented) {
+        const perms = permissionsOf(ext.manifest);
+        const ok = window.confirm(
+          `Allow extension "${ext.manifest.displayName ?? ext.manifest.name}" (${ext.id}) to run?
+
+` +
+            `It runs sandboxed in a Web Worker (no page or Node access) and requests:
+` +
+            (perms.length ? perms.map((p) => `• ${p}`).join("\n") : "• no special permissions"),
+        );
+        if (!ok) {
+          flash(`Extension ${ext.id} not activated (permission declined)`);
+          return false;
+        }
+        setInstalledExts((prev) => markConsented(prev, ext.id));
+      }
+      const result = await host.activate({ id: ext.id, main: ext.main! });
+      setActiveExtIds(host.activeIds());
+      if (!result.ok) {
+        flash(`Extension ${ext.id} failed to activate: ${result.error ?? "unknown error"}`);
+        extLog(ext.id, `Activation failed: ${result.error ?? "unknown error"}`);
+        return false;
+      }
+      return true;
+    },
+    [getHost, flash, extLog],
+  );
+
+  const activateFor = useCallback(
+    (trigger: {
+      type: "startup" | "command" | "language" | "view" | "workspace";
+      value?: string;
+      files?: string[];
+    }) => {
+      for (const ext of installedRef.current) {
+        if (
+          ext.enabled &&
+          isCodeExtension(ext) &&
+          activationMatches(ext.manifest.activationEvents, trigger)
+        ) {
+          void ensureActivated(ext);
+        }
+      }
+    },
+    [ensureActivated],
+  );
+
+  // Lazy activation: startup + workspaceContains after load, onLanguage
+  // when the active file's language changes.
+  useEffect(() => {
+    if (!loaded) return;
+    activateFor({ type: "startup" });
+    activateFor({
+      type: "workspace",
+      files: nodesRef.current.filter((n) => n.type === "file").map((n) => n.path),
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loaded]);
+  const activeLanguageId = activeNode
+    ? languageOf(activeNode.path).toLowerCase().replace("c++", "cpp")
+    : null;
+  useEffect(() => {
+    if (!loaded || !activeLanguageId) return;
+    activateFor({ type: "language", value: activeLanguageId });
+  }, [loaded, activeLanguageId, activateFor]);
+
+  const deactivateExt = useCallback((id: string) => {
+    hostRef.current?.deactivate(id);
+    setActiveExtIds(hostRef.current?.activeIds() ?? []);
+    setExtStatusItems((prev) => prev.filter((i) => i.extId !== id));
+  }, []);
+
+  const runExtCommand = useCallback(
+    async (extIdValue: string, command: string) => {
+      const builtin: Record<string, () => void> = {
+        "whytrl.formatDocument": () => formatActiveRef.current(),
+        "whytrl.runTests": () => runTestsRef.current(),
+        "whytrl.importGithub": () => showViewRef.current("source"),
+        "whytrl.toggleBanglaUi": () =>
+          setUiLang((prev) => (prev === "bn" ? "en" : "bn")),
+      };
+      if (builtin[command]) return builtin[command]();
+      const ext = installedRef.current.find((e) => e.id === extIdValue);
+      if (!ext) return flash(`Extension ${extIdValue} is not installed.`);
+      if (!ext.enabled) return flash(`Extension ${extIdValue} is disabled.`);
+      if (!(await ensureActivated(ext))) return;
+      const result = await getHost().executeCommand(ext.id, command);
+      if (!result.ok) {
+        flash(`Command ${command} failed: ${result.error ?? "unknown error"}`);
+        extLog(ext.id, `Command ${command} failed: ${result.error ?? "unknown error"}`);
+      }
+    },
+    [ensureActivated, getHost, flash, extLog],
+  );
+
+  const handleInstallGallery = useCallback(
+    (gallery: GalleryExtension) => {
+      setInstalledExts((prev) =>
+        installExtension(prev, {
+          manifest: gallery.manifest,
+          main: gallery.main,
+          readme: gallery.readme,
+          source: "gallery",
+        }).list,
+      );
+      flash(`Installed ${gallery.manifest.displayName ?? gallery.manifest.name}`);
+    },
+    [flash],
+  );
+
+  const handleSetExtEnabled = useCallback(
+    (id: string, enabled: boolean) => {
+      setInstalledExts((prev) => setExtensionEnabled(prev, id, enabled));
+      if (!enabled) deactivateExt(id);
+      flash(enabled ? `Enabled ${id}` : `Disabled ${id}`);
+    },
+    [deactivateExt, flash],
+  );
+
+  const handleUninstallExt = useCallback(
+    (id: string) => {
+      deactivateExt(id);
+      setInstalledExts((prev) => uninstallExtension(prev, id));
+      flash(`Uninstalled ${id}`);
+    },
+    [deactivateExt, flash],
+  );
+
+  const handleUpdateExt = useCallback(
+    (id: string) => {
+      const gallery = GALLERY.find((g) => extId(g.manifest) === id);
+      if (!gallery) return;
+      deactivateExt(id);
+      setInstalledExts((prev) =>
+        installExtension(prev, {
+          manifest: gallery.manifest,
+          main: gallery.main,
+          readme: gallery.readme,
+          source: "gallery",
+        }).list,
+      );
+      flash(`Updated ${id} to v${gallery.manifest.version}`);
+    },
+    [deactivateExt, flash],
+  );
+
+  const installParsed = useCallback(
+    (
+      parsed: Awaited<ReturnType<typeof parseExtensionPackage>>,
+      sourceLabel: string,
+    ) => {
+      if (!parsed.ok) {
+        flash(`Extension install failed: ${parsed.errors.join("; ")}`);
+        return;
+      }
+      const { pkg, warnings } = parsed;
+      const isCode = Boolean(pkg.main);
+      if (isCode) {
+        const perms = permissionsOf(pkg.manifest);
+        const ok = window.confirm(
+          `Install code extension "${pkg.manifest.displayName ?? pkg.manifest.name}" ` +
+            `(${extId(pkg.manifest)} v${pkg.manifest.version}) from ${sourceLabel}?
+
+` +
+            `It will run sandboxed in a Web Worker and requests:
+` +
+            (perms.length ? perms.map((p) => `• ${p}`).join("\n") : "• no special permissions") +
+            (warnings.length ? `\n\n${warnings.join("\n")}` : ""),
+        );
+        if (!ok) return flash("Extension install cancelled.");
+      } else if (warnings.length) {
+        flash(warnings[0]);
+      }
+      setInstalledExts((prev) => {
+        const r = installExtension(prev, {
+          manifest: pkg.manifest,
+          main: pkg.main,
+          readme: pkg.readme,
+          source: pkg.source,
+        });
+        return isCode ? markConsented(r.list, r.id) : r.list;
+      });
+      flash(
+        `Installed ${pkg.manifest.displayName ?? pkg.manifest.name} v${pkg.manifest.version}` +
+          (warnings.length ? ` — ${warnings[0]}` : ""),
+      );
+    },
+    [flash],
+  );
+
+  const handleInstallExtFile = useCallback(
+    async (files: FileList) => {
+      const file = files[0];
+      if (!file) return;
+      try {
+        const data = await file.arrayBuffer();
+        installParsed(await parseExtensionPackage(data, file.name), file.name);
+      } catch (err) {
+        flash(`Extension install failed: ${err instanceof Error ? err.message : String(err)}`);
+      }
+    },
+    [installParsed, flash],
+  );
+
+  const handleInstallExtUrl = useCallback(async () => {
+    const url = window.prompt(
+      "Extension URL (.whyext, .vsix, or JSON manifest/theme/snippets):",
+    );
+    if (!url) return;
+    try {
+      const res = await fetch(url);
+      if (!res.ok) throw new Error(`HTTP ${res.status} ${res.statusText}`);
+      const name = new URL(url).pathname.split("/").pop() || "extension.whyext";
+      installParsed(await parseExtensionPackage(await res.arrayBuffer(), name), url);
+    } catch (err) {
+      flash(
+        `Could not install from URL: ${err instanceof Error ? err.message : String(err)} ` +
+          `(the server must allow CORS for browser downloads)`,
+      );
+    }
+  }, [installParsed, flash]);
+
+  const handleCreateExtension = useCallback(() => {
+    const name = window.prompt("New extension name (kebab-case):", "my-extension");
+    if (!name) return;
+    let current = nodesRef.current;
+    let created = 0;
+    for (const file of scaffoldExtension(name)) {
+      if (findNode(current, file.path)) continue;
+      const r = createFile(current, file.path, file.content);
+      if (!r.error) {
+        current = r.nodes;
+        created += 1;
+      }
+    }
+    if (created === 0) return flash("Extension scaffold already exists in the workspace.");
+    setNodes(current);
+    const slug = name.toLowerCase().replace(/[^a-z0-9-]+/g, "-");
+    const main = findNode(current, `extensions/${slug}/main.js`);
+    if (main) openNodeRef.current(main);
+    flash(`Extension scaffold created in extensions/${slug}/ — edit, then Package Extension`);
+  }, [flash]);
+
+  const handlePackageExtension = useCallback(() => {
+    const manifests = nodesRef.current
+      .filter((n) => n.type === "file" && n.path.endsWith("/package.json"))
+      .map((n) => n.path.replace(/\/package\.json$/, ""));
+    const folder =
+      manifests.length === 1
+        ? manifests[0]
+        : window.prompt(
+            "Extension folder to package (contains package.json):",
+            manifests[0] ?? "extensions/my-extension",
+          );
+    if (!folder) return;
+    const result = packageWorkspaceExtension(nodesRef.current, folder);
+    if (!result.ok) return flash(`Package failed: ${result.errors.join("; ")}`);
+    downloadBlob(
+      new Blob([result.bytes as BlobPart], { type: "application/zip" }),
+      result.filename,
+    );
+    flash(`Packaged ${result.filename} — install it via Install from file`);
+  }, [flash]);
 
   /* ---------- file operations ---------- */
   const openNode = useCallback((node: WorkspaceNode, line?: number) => {
@@ -719,6 +1201,10 @@ export default function EditorApp() {
     setView(v);
     setSidebarOpen(true);
   }, []);
+  formatActiveRef.current = formatActive;
+  runTestsRef.current = runTestsToOutput;
+  showViewRef.current = showView;
+  openNodeRef.current = openNode;
 
   /* ---------- command palette ---------- */
   const commands: PaletteCommand[] = useMemo(() => {
@@ -743,7 +1229,19 @@ export default function EditorApp() {
       { id: "source", label: "Open Source Control", hint: `${changes.length} change(s)`, run: () => showView("source") },
       { id: "tests", label: "Run all tests", run: runTestsToOutput },
       { id: "tasks", label: "Open Tasks & automations", run: () => showView("tasks") },
-      { id: "extensions", label: "Open Extensions", run: () => showView("extensions") },
+      { id: "extensions", label: "Open Extensions", hint: keybindings.extensions, run: () => showView("extensions") },
+      { id: "ext-install-file", label: "Extensions: Install from file…", run: () => showView("extensions") },
+      { id: "ext-install-url", label: "Extensions: Install from URL…", run: () => void handleInstallExtUrl() },
+      { id: "ext-create", label: "Extensions: Create Extension scaffold", run: handleCreateExtension },
+      { id: "ext-package", label: "Extensions: Package Extension (.whyext)", run: handlePackageExtension },
+      ...contributions.commands
+        .filter((c) => !["whytrl.formatDocument"].includes(c.command))
+        .map((c) => ({
+          id: `extcmd-${c.extId}-${c.command}`,
+          label: c.category ? `${c.category}: ${c.title}` : c.title,
+          hint: c.extId,
+          run: () => void runExtCommand(c.extId, c.command),
+        })),
       { id: "comments", label: "Open Comments", run: () => showView("comments") },
       { id: "share", label: "Share workspace (copy link / file)", run: handleShare },
       { id: "import-share", label: "Import shared workspace file…", run: () => importInputRef.current?.click() },
@@ -763,7 +1261,7 @@ export default function EditorApp() {
       ...fileCommands,
     ];
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [nodes, activeNode, openNode, runNode, takeSnapshot, handleExportZip, keybindings, changes.length, availableThemes]);
+  }, [nodes, activeNode, openNode, runNode, takeSnapshot, handleExportZip, keybindings, changes.length, availableThemes, contributions, runExtCommand, handleInstallExtUrl, handleCreateExtension, handlePackageExtension]);
 
   /* ---------- global shortcuts (rebindable) ---------- */
   useEffect(() => {
@@ -776,11 +1274,21 @@ export default function EditorApp() {
       else if (match("snapshot")) { e.preventDefault(); takeSnapshot(); }
       else if (match("format")) { e.preventDefault(); formatActive(); }
       else if (match("debug")) { e.preventDefault(); showView("debug"); }
+      else if (match("extensions")) { e.preventDefault(); showView("extensions"); }
+      else {
+        const contributed = contributions.keybindings.find((k) =>
+          matchKeybinding(e, k.key),
+        );
+        if (contributed) {
+          e.preventDefault();
+          void runExtCommand(contributed.extId, contributed.command);
+        }
+      }
       if (e.key === "Escape" && zen) setZen(false);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [keybindings, openInlineEdit, takeSnapshot, formatActive, showView, zen]);
+  }, [keybindings, openInlineEdit, takeSnapshot, formatActive, showView, zen, contributions, runExtCommand]);
 
   const openTabs = openIds
     .map((id) => nodes.find((n) => n.id === id))
@@ -790,7 +1298,24 @@ export default function EditorApp() {
   );
 
   return (
-    <div className="app" data-theme={theme}>
+    <div
+      className="app"
+      data-theme={theme.startsWith("ext:") ? "midnight" : theme}
+      style={
+        activeThemeColors
+          ? (Object.fromEntries(
+              Object.entries(activeThemeColors).map(([k, v]) => [
+                k.startsWith("--")
+                  ? k
+                  : ["keyword", "string", "number", "comment", "function", "type"].includes(k)
+                    ? `--tok-${k}`
+                    : `--${k}`,
+                v,
+              ]),
+            ) as CSSProperties)
+          : undefined
+      }
+    >
       {!zen && (
         <header className="header">
           <div className="logo">
@@ -823,7 +1348,7 @@ export default function EditorApp() {
             className="btn"
             aria-label="Theme"
             value={theme}
-            onChange={(e) => setTheme(e.target.value as ThemeId)}
+            onChange={(e) => setTheme(e.target.value)}
           >
             {availableThemes.map((th) => (
               <option key={th.id} value={th.id}>{th.name}</option>
@@ -863,6 +1388,26 @@ export default function EditorApp() {
                 {a.id === "source" && changes.length > 0 && <span className="badge">{changes.length}</span>}
               </button>
             ))}
+            {contributions.views.map((v) => {
+              const viewId = `extview:${v.id}` as SidebarView;
+              return (
+                <button
+                  key={v.id}
+                  className={view === viewId && sidebarOpen ? "active" : ""}
+                  title={`${v.name} (${v.extId})`}
+                  aria-label={v.name}
+                  onClick={() => {
+                    if (view === viewId) setSidebarOpen((open) => !open);
+                    else {
+                      showView(viewId);
+                      activateFor({ type: "view", value: v.id });
+                    }
+                  }}
+                >
+                  {v.icon ?? "🧩"}
+                </button>
+              );
+            })}
           </nav>
         )}
 
@@ -952,9 +1497,39 @@ export default function EditorApp() {
             )}
             {view === "extensions" && (
               <ExtensionsPanel
-                state={extensions}
-                onToggle={(id) => setExtensions((prev) => toggleExtension(prev, id))}
+                installed={installedExts}
+                activeIds={activeExtIds}
+                onInstallGallery={handleInstallGallery}
+                onSetEnabled={handleSetExtEnabled}
+                onUninstall={handleUninstallExt}
+                onUpdate={handleUpdateExt}
+                onInstallFile={(files) => void handleInstallExtFile(files)}
+                onInstallUrl={() => void handleInstallExtUrl()}
+                onCreateExtension={handleCreateExtension}
+                onPackageExtension={handlePackageExtension}
+                onConfig={(id, key, value) =>
+                  setInstalledExts((prev) => setExtensionConfig(prev, id, key, value))
+                }
               />
+            )}
+            {view.startsWith("extview:") && (
+              <div className="pad scroll">
+                <h3 style={{ margin: "0 0 .5rem" }}>
+                  {contributions.views.find((v) => `extview:${v.id}` === view)?.name ??
+                    "Extension view"}
+                </h3>
+                <pre
+                  style={{
+                    whiteSpace: "pre-wrap",
+                    fontSize: ".83rem",
+                    lineHeight: 1.55,
+                    margin: 0,
+                  }}
+                >
+                  {extViewContents[view.slice("extview:".length)] ??
+                    "This extension view has no content yet. Run its command from the command palette."}
+                </pre>
+              </div>
             )}
             {view === "comments" && (
               <CommentsPanel
@@ -981,7 +1556,7 @@ export default function EditorApp() {
                 theme={theme}
                 themes={availableThemes}
                 onSettings={setSettings}
-                onTheme={setTheme}
+                onTheme={(th) => setTheme(th)}
                 keybindings={keybindings}
                 onKeybindings={setKeybindings}
                 uiLang={uiLang}
@@ -1036,6 +1611,19 @@ export default function EditorApp() {
               <button className="btn small" onClick={renameSymbolAtCursor}>Rename symbol</button>
               <button className="btn small" onClick={goToDefinition}>Definition</button>
               <button className="btn small" onClick={showReferences}>References</button>
+              {(contributions.menus["editor/title"] ?? []).map((item) => {
+                const cmd = contributions.commands.find((c) => c.command === item.command);
+                return (
+                  <button
+                    key={`${item.extId}-${item.command}`}
+                    className="btn small"
+                    title={`${cmd?.title ?? item.command} (${item.extId})`}
+                    onClick={() => void runExtCommand(item.extId, item.command)}
+                  >
+                    {cmd?.title ?? item.command}
+                  </button>
+                );
+              })}
               <button className="btn small" onClick={() => showView("comments")}>
                 💬 {commentsForFile(comments, activeNode.path).filter((c) => !c.resolved).length}
               </button>
@@ -1066,7 +1654,7 @@ export default function EditorApp() {
                   onToggleBreakpoint={toggleBreakpoint}
                   debugLine={debugLine}
                   commentLines={activeCommentLines}
-                  snippetPacks={snippetPacks}
+                  extraSnippets={extraSnippets}
                 />
               )
             ) : (
@@ -1075,7 +1663,7 @@ export default function EditorApp() {
                   <div className="logo-mark" style={{ width: 56, height: 56, fontSize: 28, margin: "0 auto" }}>W</div>
                   <h1>WHYTRL Code</h1>
                   <p className="muted">
-                    A WHYTRL product, v3.0. Open a file from the Explorer, or press{" "}
+                    A WHYTRL product, v3.1. Open a file from the Explorer, or press{" "}
                     <span className="kbd">{keybindings.palette}</span> for commands.{" "}
                     <span className="kbd">{keybindings.inlineEdit}</span> inline-edits a selection.
                   </p>
@@ -1120,7 +1708,7 @@ export default function EditorApp() {
 
       {!zen && (
         <footer className="statusbar">
-          <span>WHYTRL Code v3.0</span>
+          <span>WHYTRL Code v3.1</span>
           <button onClick={() => showView("source")} title="Local source control">
             ⑂ {changes.length} change{changes.length === 1 ? "" : "s"}
           </button>
@@ -1128,11 +1716,16 @@ export default function EditorApp() {
             ✖ {errorCount} ⚠ {problems.filter((p) => p.severity === "warning").length}
           </button>
           <span className="hide-mobile">Auto-save on</span>
+          {extStatusItems.map((item) => (
+            <span key={`${item.extId}-${item.id}`} title={item.tooltip ?? item.extId}>
+              {item.text}
+            </span>
+          ))}
           <span className="spacer" />
           {activeNode && (
             <>
               <span>Ln {cursor.line}, Col {cursor.col}</span>
-              <span>{languageOf(activeNode.path)}</span>
+              <span>{displayLanguage(activeNode.path)}</span>
             </>
           )}
           <span>{availableThemes.find((th) => th.id === theme)?.name}</span>
