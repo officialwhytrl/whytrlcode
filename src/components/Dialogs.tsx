@@ -20,7 +20,7 @@ export function AboutDialog({ onClose }: { onClose: () => void }) {
         </p>
         <h3>What&apos;s new in v3.0</h3>
         <ul style={{ lineHeight: 1.7 }}>
-          <li>AI Agent modes — Ask / Plan / Agent with @file and @codebase context, multi-file edit proposals with diff review</li>
+          <li>FIDARAR AI Agent modes — Ask / Plan / Agent with @file and @codebase context, multi-file edit proposals with diff review</li>
           <li>Inline edit (Ctrl+K on a selection) with accept/reject diff</li>
           <li>Source Control panel — stage, commit, history, restore (local, in your browser) + Import from GitHub</li>
           <li>JavaScript debugger — breakpoints, step, watch expressions, variables</li>
@@ -31,7 +31,7 @@ export function AboutDialog({ onClose }: { onClose: () => void }) {
         <h3>The WHYTRL family</h3>
         <div className="family">
           <div><b>Cyberlocked</b><span>Advanced security system platform</span></div>
-          <div><b>FIDARAR AI</b><span>Artificial intelligence project</span></div>
+          <div><b>FIDARAR AI</b><span>WHYTRL&apos;s AI — the assistant inside WHYTRL Code</span></div>
           <div><b>FIDARAR Business</b><span>Business communication platform</span></div>
           <div><b>URDHO</b><span>Partner team</span></div>
         </div>
@@ -39,7 +39,7 @@ export function AboutDialog({ onClose }: { onClose: () => void }) {
           Honest notes: Python/C++ files can be edited here; download them to run on your
           computer. Files, commits and comments auto-save in this browser — source control
           is local, not GitHub, and sharing is by link/file, not real-time multiplayer.
-          The AI Assistant uses a real provider only when an API key is configured on the
+          FIDARAR AI uses a real provider only when an API key is configured on the
           server — otherwise it clearly runs in local mode with real, limited transforms.
         </p>
         <button className="btn primary" onClick={onClose}>Close</button>

@@ -551,7 +551,7 @@ export default function EditorApp() {
       next = current.slice(0, pos) + code + current.slice(pos);
     }
     setNodes((prev) => updateContent(prev, activeNode.id, next));
-    flash(`Assistant code ${mode === "insert" ? "inserted" : mode === "append" ? "appended" : "applied"}`);
+    flash(`FIDARAR AI code ${mode === "insert" ? "inserted" : mode === "append" ? "appended" : "applied"}`);
   };
 
   const applyAgentProposals = (proposals: FileProposal[]) => {
@@ -734,7 +734,7 @@ export default function EditorApp() {
       { id: "run", label: "Run current file", hint: "JavaScript → Output", run: () => activeNode && runNode(activeNode) },
       { id: "debug", label: "Open debugger", hint: keybindings.debug, run: () => showView("debug") },
       { id: "inline", label: "Inline edit selection (AI/local)", hint: keybindings.inlineEdit, run: openInlineEdit },
-      { id: "agent", label: "Open AI Assistant (Ask / Plan / Agent)", run: () => showView("assistant") },
+      { id: "agent", label: "Open FIDARAR AI (Ask / Plan / Agent)", run: () => showView("assistant") },
       { id: "format", label: "Format document", hint: keybindings.format, run: formatActive },
       { id: "format-all", label: "Format all files", run: () => flash(`Formatted ${formatAll()} file(s)`) },
       { id: "rename-symbol", label: "Rename symbol…", run: renameSymbolAtCursor },

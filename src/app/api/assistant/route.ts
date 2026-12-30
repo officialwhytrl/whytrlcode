@@ -9,10 +9,11 @@ import {
 import type { WorkspaceNode } from "@/lib/types";
 
 /**
- * WHYTRL AI Assistant endpoint (v3.0: Ask / Plan / Agent / inline edit).
+ * FIDARAR AI endpoint (v3.0: Ask / Plan / Agent / inline edit).
+ * FIDARAR AI is WHYTRL's AI product; WHYTRL is the company behind it.
  *
  * Honesty contract:
- * - If WHYTRL_AI_API_KEY is configured (server env only, never exposed to
+ * - If FIDARAR_AI_API_KEY is configured (server env only, never exposed to
  *   the browser), requests go to that OpenAI-compatible provider and the
  *   response is labeled mode:"ai".
  * - Otherwise built-in local analysis/transformations answer, labeled
@@ -101,7 +102,7 @@ function localResponse(body: AssistantBody) {
 function systemPrompt(body: AssistantBody): string {
   const langName = body.lang === "bn" ? "Bangla (বাংলা)" : "English";
   const base = [
-    "You are the WHYTRL AI Assistant inside WHYTRL Code, a code editor by WHYTRL.",
+    "You are FIDARAR AI, the AI assistant inside WHYTRL Code, a code editor by WHYTRL (Why Technology And Research Labs). FIDARAR AI is WHYTRL's AI product.",
     `Answer in ${langName}. Be concise and practical.`,
   ];
   switch (body.action) {
@@ -169,13 +170,15 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Invalid assistant request." }, { status: 400 });
   }
 
-  const apiKey = process.env.WHYTRL_AI_API_KEY;
+  // Legacy WHYTRL_AI_* names are still read as a fallback so existing
+  // deployments keep working; FIDARAR_AI_* is the documented name.
+  const apiKey = process.env.FIDARAR_AI_API_KEY || process.env.WHYTRL_AI_API_KEY;
   if (!apiKey) {
     return NextResponse.json(localResponse(body));
   }
 
-  const baseUrl = (process.env.WHYTRL_AI_BASE_URL || "https://api.openai.com/v1").replace(/\/$/, "");
-  const model = process.env.WHYTRL_AI_MODEL || "gpt-4o-mini";
+  const baseUrl = (process.env.FIDARAR_AI_BASE_URL || process.env.WHYTRL_AI_BASE_URL || "https://api.openai.com/v1").replace(/\/$/, "");
+  const model = process.env.FIDARAR_AI_MODEL || process.env.WHYTRL_AI_MODEL || "gpt-4o-mini";
   const userContent = [
     body.prompt ? `Instruction: ${body.prompt}` : "",
     body.context ? `Context:\n${body.context}` : "",

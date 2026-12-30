@@ -120,8 +120,8 @@ export default function AssistantPanel({ nodes, activeNode, onApplyCode, onApply
   const localAsk = (question: string): AssistantResponse => {
     const mentions = parseMentions(question);
     const note = bn
-      ? "ℹ️ Local mode: কোনো AI provider key সেট করা নেই, তাই এটি built-in বিশ্লেষণ — আসল AI উত্তর নয়। .env.local-এ WHYTRL_AI_API_KEY দিলে আসল AI চালু হবে।"
-      : "ℹ️ Local mode: no AI provider key is configured, so this is built-in analysis — not a real AI answer. Set WHYTRL_AI_API_KEY in .env.local to enable real AI.";
+      ? "ℹ️ Local mode: কোনো AI provider key সেট করা নেই, তাই এটি built-in বিশ্লেষণ — আসল AI উত্তর নয়। .env.local-এ FIDARAR_AI_API_KEY দিলে আসল AI চালু হবে।"
+      : "ℹ️ Local mode: no AI provider key is configured, so this is built-in analysis — not a real AI answer. Set FIDARAR_AI_API_KEY in .env.local to enable real AI.";
     if (mentions.codebase || mentions.files.length) {
       const targets = mentions.codebase
         ? files
@@ -235,7 +235,7 @@ export default function AssistantPanel({ nodes, activeNode, onApplyCode, onApply
 
   return (
     <>
-      <h3>WHYTRL AI Assistant</h3>
+      <h3>FIDARAR AI</h3>
       <div className="pad" style={{ display: "flex", flexDirection: "column", gap: ".6rem" }}>
         <div className="seg" role="group" aria-label="Assistant mode">
           {MODES.map((m) => (

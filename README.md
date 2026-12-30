@@ -107,9 +107,10 @@ behavior: Formatter, Lint+ rules, React/Python/C++ snippet packs, Themes+
 (Ocean/Rose), বাংলা UI language pack, GitHub import, and the test runner.
 This is a built-in pack system, not a third-party marketplace yet.
 
-### WHYTRL AI Assistant
+### FIDARAR AI
 
-An assistant panel that works in বাংলা and English, with three modes
+FIDARAR AI is WHYTRL's AI product, built into WHYTRL Code as an
+assistant panel that works in বাংলা and English, with three modes
 inspired by modern AI editors:
 
 - **Ask** — explain, fix, complete, document, generate, and free questions
@@ -132,7 +133,7 @@ The assistant is honest about how it answers:
   (document headers, workspace rename, create file, format/clean, add
   tests); unsupported requests say so honestly. No AI call is made or
   faked.
-- **AI mode:** set `WHYTRL_AI_API_KEY` in `.env.local` (see below) to
+- **AI mode:** set `FIDARAR_AI_API_KEY` in `.env.local` (see below) to
   connect an OpenAI-compatible provider. Requests go through the server
   route `/api/assistant`; the key stays on the server and is never exposed
   to the browser.
@@ -166,9 +167,9 @@ and fill in only what you need. Never commit real keys.
 
 | Variable              | Purpose                                                       |
 | --------------------- | ------------------------------------------------------------- |
-| `WHYTRL_AI_API_KEY`   | API key for the WHYTRL AI Assistant (OpenAI-compatible). Without it, the assistant runs in local mode. |
-| `WHYTRL_AI_BASE_URL`  | Provider base URL. Defaults to `https://api.openai.com/v1`.  |
-| `WHYTRL_AI_MODEL`     | Model name. Defaults to `gpt-4o-mini`.                        |
+| `FIDARAR_AI_API_KEY`   | API key for the FIDARAR AI (OpenAI-compatible). Without it, the assistant runs in local mode. |
+| `FIDARAR_AI_BASE_URL`  | Provider base URL. Defaults to `https://api.openai.com/v1`.  |
+| `FIDARAR_AI_MODEL`     | Model name. Defaults to `gpt-4o-mini`.                        |
 
 ## Deployment
 
@@ -185,7 +186,7 @@ whytrl-code/
 ├── src/
 │   ├── app/            Next.js App Router pages and API routes
 │   │   └── api/
-│   │       └── assistant/   Server route for the AI Assistant
+│   │       └── assistant/   Server route for FIDARAR AI
 │   ├── components/     Editor UI components
 │   ├── data/           Starter project content
 │   ├── lib/            Pure logic modules (see docs/architecture.md)
@@ -267,12 +268,12 @@ dependency নেই)। বর্তমান সংস্করণ: **3.0**।
   ব্রাউজার localStorage-এ অটো-সেভ
 - স্টার্টার প্রজেক্ট: `index.html`, `style.css`, `script.js`,
   `src/main.py`, `src/main.cpp`, `README.md`
-- **WHYTRL AI Assistant** — Ask / Plan / Agent তিনটি mode, @file ও
+- **FIDARAR AI** — Ask / Plan / Agent তিনটি mode, @file ও
   @codebase context, multi-file edit proposal diff দেখে apply/reject,
   inline edit। কোনো AI key সেট না থাকলে এটি স্পষ্টভাবে লেবেল করা
   **local mode**-এ চলে (আসল কিন্তু সীমিত transformation — document,
   rename, create file, format, tests; ভুয়া AI উত্তর নয়)।
-  `.env.local`-এ `WHYTRL_AI_API_KEY` দিলে OpenAI-compatible provider
+  `.env.local`-এ `FIDARAR_AI_API_KEY` দিলে OpenAI-compatible provider
   দিয়ে আসল AI চালু হয়; key কখনো ব্রাউজারে যায় না।
 - **Source Control** — staged/unstaged পরিবর্তন, diff, commit, history,
   restore (সব local, ব্রাউজারে; GitHub-এ push হয় না); public repo

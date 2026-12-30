@@ -209,7 +209,7 @@ describe("agent localAgentProposals", () => {
     expect(proposals).toEqual([]);
     expect(text).toContain("Local mode");
     expect(text).toContain("cannot do that in local mode");
-    expect(text).toContain("WHYTRL_AI_API_KEY");
+    expect(text).toContain("FIDARAR_AI_API_KEY");
   });
 });
 
@@ -298,6 +298,6 @@ describe("agent inlineEditLocal", () => {
     const res = inlineEditLocal(sel, "make this 10x faster with memoization", "script.js", "en");
     expect(res.code).toBe(sel);
     expect(res.text).toContain("unchanged");
-    expect(res.text).toContain("WHYTRL_AI_API_KEY");
+    expect(res.text).toContain("FIDARAR_AI_API_KEY");
   });
 });

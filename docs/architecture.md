@@ -40,7 +40,7 @@ shell without rewriting the editor's brain.
 - The editor page is a client component tree rooted in the App Router. The
   page itself is a thin shell; the editor UI lives in `src/components`.
 - `src/app/api/assistant/` is the only server route. It receives assistant
-  requests from the browser, and — only when `WHYTRL_AI_API_KEY` is set in
+  requests from the browser, and — only when `FIDARAR_AI_API_KEY` is set in
   the server environment — forwards them to an OpenAI-compatible provider.
   See "Assistant route security" below.
 
@@ -49,7 +49,7 @@ shell without rewriting the editor's brain.
 React components for the editor surface: file explorer, tab bar, code
 editor (highlighted layer + input), minimap, search panel, command
 palette, outline, problems panel, terminal, output panel, preview,
-settings, version history, and the AI Assistant panel. Components hold
+settings, version history, and the FIDARAR AI panel. Components hold
 *view* state (what is open, what is focused) and call `src/lib` functions
 for every *domain* operation (creating files, searching, running,
 exporting). If a component needs to know how something works rather than
@@ -71,7 +71,7 @@ how it looks, that logic belongs in `src/lib`.
 | `diff.ts`         | Line diff (LCS) between two versions of a file, capped so very large files degrade gracefully instead of hanging. |
 | `zip.ts`          | Minimal ZIP writer (STORE method, no compression) with its own CRC-32, so workspace export needs no third-party dependency. See "ZIP writer". |
 | `storage.ts`      | localStorage persistence helpers (namespaced keys, JSON load/save with safe fallbacks). See "Persistence". |
-| `assistant.ts`    | WHYTRL AI Assistant logic: action/language types, the local-mode analyzer (built-in heuristics in বাংলা and English), and request/response shaping shared by the panel and the server route. |
+| `assistant.ts`    | FIDARAR AI logic: action/language types, the local-mode analyzer (built-in heuristics in বাংলা and English), and request/response shaping shared by the panel and the server route. |
 | `agent.ts`        | Ask/Plan/Agent logic: @file/@codebase mention parsing, codebase context building, local plan generation, real local multi-file edit proposals + apply, and inline-edit transforms. |
 | `sourceControl.ts`| Local source control: change computation vs a base snapshot, stage/commit, restore/discard per file. Browser-storage only — not Git. |
 | `githubImport.ts` | Import a public GitHub repo (unauthenticated API + raw files, caps, binary skips, honest rate-limit errors). |
@@ -146,17 +146,17 @@ Consequences, stated plainly:
 
 ## Assistant route security
 
-The WHYTRL AI Assistant has two modes, and the UI always labels which one
+FIDARAR AI (WHYTRL's AI product, built into WHYTRL Code) has two modes, and the UI always labels which one
 answered:
 
 - **Local mode** (no key configured): `assistant.ts` analyzes the file with
   built-in heuristics (language, outline symbols, problems) and answers in
   বাংলা or English. Every answer carries a clear local-mode note. No AI
   call is made, and none is faked.
-- **AI mode** (`WHYTRL_AI_API_KEY` set): the browser sends the request to
+- **AI mode** (`FIDARAR_AI_API_KEY` set): the browser sends the request to
   the server route `POST /api/assistant`. The route reads the key from the
   server environment, calls the configured OpenAI-compatible provider
-  (`WHYTRL_AI_BASE_URL`, `WHYTRL_AI_MODEL`), and returns the result.
+  (`FIDARAR_AI_BASE_URL`, `FIDARAR_AI_MODEL`), and returns the result.
 
 Security properties:
 

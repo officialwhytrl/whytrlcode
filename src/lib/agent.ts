@@ -37,8 +37,8 @@ export interface Mentions {
 }
 
 const LOCAL_NOTE: Record<AgentLang, string> = {
-  bn: "ℹ️ Local mode: কোনো AI provider key সেট করা নেই, তাই এটি WHYTRL Code-এর built-in বিশ্লেষণ/রূপান্তর — আসল AI উত্তর নয়। .env.local-এ WHYTRL_AI_API_KEY দিলে আসল AI চালু হবে।",
-  en: "ℹ️ Local mode: no AI provider key is configured, so this is WHYTRL Code's built-in analysis/transformation — not a real AI answer. Set WHYTRL_AI_API_KEY in .env.local to enable real AI.",
+  bn: "ℹ️ Local mode: কোনো AI provider key সেট করা নেই, তাই এটি WHYTRL Code-এর built-in বিশ্লেষণ/রূপান্তর — আসল AI উত্তর নয়। .env.local-এ FIDARAR_AI_API_KEY দিলে আসল AI চালু হবে।",
+  en: "ℹ️ Local mode: no AI provider key is configured, so this is WHYTRL Code's built-in analysis/transformation — not a real AI answer. Set FIDARAR_AI_API_KEY in .env.local to enable real AI.",
 };
 
 const CODE_EXTS = new Set([
@@ -405,7 +405,7 @@ const SUPPORTED_LOCAL: Record<AgentLang, string> = {
     "• নতুন ফাইল — “create file src/util.js”",
     "• Format/clean — “@style.css format করো” (trailing space, অতিরিক্ত ফাঁকা লাইন ঠিক করে)",
     "• Test তৈরি — “@script.js-এর জন্য add tests”",
-    "এর বাইরে মুক্তভাবে কোড বদলাতে AI provider key লাগবে (.env.local-এ WHYTRL_AI_API_KEY)।",
+    "এর বাইরে মুক্তভাবে কোড বদলাতে AI provider key লাগবে (.env.local-এ FIDARAR_AI_API_KEY)।",
   ].join("\n"),
   en: [
     "The local agent can:",
@@ -414,7 +414,7 @@ const SUPPORTED_LOCAL: Record<AgentLang, string> = {
     "• Create a file — “create file src/util.js”",
     "• Format/clean — “format @style.css” (trailing whitespace, excess blank lines)",
     "• Add tests — “add tests for @script.js”",
-    "Free-form code edits beyond this need an AI provider key (WHYTRL_AI_API_KEY in .env.local).",
+    "Free-form code edits beyond this need an AI provider key (FIDARAR_AI_API_KEY in .env.local).",
   ].join("\n"),
 };
 
@@ -704,8 +704,8 @@ function describeLine(line: string, bn: boolean): string {
 }
 
 const INLINE_SUPPORTED: Record<AgentLang, string> = {
-  bn: "Local inline edit যা পারে: comment out, uncomment, উপরে comment যোগ, try/catch-এ wrap (JS), var → const/let, console.log debug যোগ, rename X to Y, format/clean, uppercase/lowercase। এর বাইরে AI provider key লাগবে (.env.local-এ WHYTRL_AI_API_KEY)।",
-  en: "Local inline edit can: comment out, uncomment, add comments above lines, wrap in try/catch (JS), var → const/let, add console.log debugging, rename X to Y, format/clean, uppercase/lowercase. Anything beyond this needs an AI provider key (WHYTRL_AI_API_KEY in .env.local).",
+  bn: "Local inline edit যা পারে: comment out, uncomment, উপরে comment যোগ, try/catch-এ wrap (JS), var → const/let, console.log debug যোগ, rename X to Y, format/clean, uppercase/lowercase। এর বাইরে AI provider key লাগবে (.env.local-এ FIDARAR_AI_API_KEY)।",
+  en: "Local inline edit can: comment out, uncomment, add comments above lines, wrap in try/catch (JS), var → const/let, add console.log debugging, rename X to Y, format/clean, uppercase/lowercase. Anything beyond this needs an AI provider key (FIDARAR_AI_API_KEY in .env.local).",
 };
 
 /**
