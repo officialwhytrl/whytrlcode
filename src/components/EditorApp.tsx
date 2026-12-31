@@ -40,6 +40,17 @@ import {
 import { formatCode } from "@/lib/formatter";
 import { t, type UiLang } from "@/lib/i18n";
 import {
+  BOTTOM_DEFAULT_HEIGHT,
+  MOBILE_BREAKPOINT,
+  SIDEBAR_DEFAULT_WIDTH,
+  clampBottomHeight,
+  clampSidebarWidth,
+  defaultSidebarOpen,
+  effectiveSidebarWidth,
+  sanitizeLayout,
+  type LayoutPreference,
+} from "@/lib/layout";
+import {
   DEFAULT_KEYBINDINGS,
   matchKeybinding,
   type KeyAction,
@@ -134,6 +145,9 @@ export default function EditorApp() {
   const [snapshots, setSnapshots] = useState<Snapshot[]>([]);
   const [view, setView] = useState<SidebarView>("explorer");
   const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [sidebarWidth, setSidebarWidth] = useState(SIDEBAR_DEFAULT_WIDTH);
+  const [bottomHeight, setBottomHeight] = useState(BOTTOM_DEFAULT_HEIGHT);
+  const [isMobile, setIsMobile] = useState(false);
   const [bottomOpen, setBottomOpen] = useState(false);
   const [bottomTab, setBottomTab] = useState<BottomTab>("terminal");
   const [output, setOutput] = useState<string[]>([]);
@@ -181,6 +195,8 @@ export default function EditorApp() {
   const showViewRef = useRef<(v: SidebarView) => void>(() => {});
   const openNodeRef = useRef<(node: WorkspaceNode) => void>(() => {});
   const importInputRef = useRef<HTMLInputElement>(null);
+  const isMobileRef = useRef(false);
+  const tabsRef = useRef<HTMLDivElement>(null);
 
   const extOn = useCallback(
     (name: string) => isPackEnabled(installedExts, name),
@@ -244,8 +260,15 @@ export default function EditorApp() {
     setNodes(finalNodes);
     const savedTabs = loadJson<{ openIds: string[]; activeId: string | null } | null>("tabs", null);
     if (savedTabs && !hash.startsWith("#w=")) {
-      setOpenIds(savedTabs.openIds.filter((id) => finalNodes.some((n) => n.id === id)));
-      setActiveId(savedTabs.activeId);
+      const validIds = savedTabs.openIds.filter((id) =>
+        finalNodes.some((n) => n.id === id && n.type === "file"),
+      );
+      setOpenIds(validIds);
+      setActiveId(
+        savedTabs.activeId && validIds.includes(savedTabs.activeId)
+          ? savedTabs.activeId
+          : validIds[validIds.length - 1] ?? null,
+      );
     } else {
       const first = finalNodes.find((n) => n.type === "file");
       setOpenIds(first ? [first.id] : []);
@@ -279,6 +302,14 @@ export default function EditorApp() {
     setCommits(loadJson<LocalCommit[]>("commits", []));
     setStaged(loadJson<string[]>("staged", []));
     setBreakpoints(loadJson<Record<string, number[]>>("breakpoints", {}));
+    // Layout: remembered preference wins; on a phone the sidebar
+    // starts closed so it never covers the editor on first open.
+    const layout = sanitizeLayout(loadJson<LayoutPreference | null>("layout", null));
+    if (layout.sidebarWidth) setSidebarWidth(layout.sidebarWidth);
+    if (layout.bottomHeight) {
+      setBottomHeight(clampBottomHeight(layout.bottomHeight, window.innerHeight));
+    }
+    setSidebarOpen(defaultSidebarOpen(window.innerWidth, layout.sidebarOpen));
     setLoaded(true);
   }, []);
 
@@ -296,6 +327,27 @@ export default function EditorApp() {
   useEffect(() => { if (loaded) saveJson("commits", commits); }, [loaded, commits]);
   useEffect(() => { if (loaded) saveJson("staged", staged); }, [loaded, staged]);
   useEffect(() => { if (loaded) saveJson("breakpoints", breakpoints); }, [loaded, breakpoints]);
+  useEffect(() => {
+    if (loaded) saveJson("layout", { sidebarOpen, sidebarWidth, bottomHeight });
+  }, [loaded, sidebarOpen, sidebarWidth, bottomHeight]);
+
+  useEffect(() => {
+    const mq = window.matchMedia(`(max-width: ${MOBILE_BREAKPOINT}px)`);
+    const update = () => {
+      isMobileRef.current = mq.matches;
+      setIsMobile(mq.matches);
+    };
+    update();
+    mq.addEventListener("change", update);
+    return () => mq.removeEventListener("change", update);
+  }, []);
+
+  // Keep the active tab visible when many files are open.
+  useEffect(() => {
+    tabsRef.current
+      ?.querySelector('[aria-selected="true"]')
+      ?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }, [activeId, openIds]);
 
   // If the active theme belongs to a disabled pack, fall back.
   useEffect(() => {
@@ -752,6 +804,8 @@ export default function EditorApp() {
     setOpenIds((prev) => (prev.includes(node.id) ? prev : [...prev, node.id]));
     setActiveId(node.id);
     if (line) setJumpTo({ line, nonce: Date.now() });
+    // On a phone the sidebar overlays the editor: get out of the way.
+    if (isMobileRef.current) setSidebarOpen(false);
   }, []);
 
   const openPath = useCallback(
@@ -763,11 +817,9 @@ export default function EditorApp() {
   );
 
   const closeTab = (id: string) => {
-    setOpenIds((prev) => {
-      const next = prev.filter((x) => x !== id);
-      if (activeId === id) setActiveId(next[next.length - 1] ?? null);
-      return next;
-    });
+    const next = openIds.filter((x) => x !== id);
+    setOpenIds(next);
+    if (activeId === id) setActiveId(next[next.length - 1] ?? null);
   };
 
   const handleCreate = (path: string, type: "file" | "folder") => {
@@ -1267,7 +1319,13 @@ export default function EditorApp() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const match = (action: KeyAction) => matchKeybinding(e, keybindings[action]);
-      if (match("palette")) { e.preventDefault(); setPaletteOpen(true); }
+      if (e.key === "Escape" && isMobileRef.current && sidebarOpen && !paletteOpen) {
+        setSidebarOpen(false);
+        return;
+      }
+      if (match("palette")) { e.preventDefault(); setPaletteOpen((v) => !v); return; }
+      // While a dialog/palette is open, editor shortcuts stay out of the way.
+      if (paletteOpen || aboutOpen || gotoOpen || inlineEdit || refsDialog) return;
       else if (match("inlineEdit")) { e.preventDefault(); openInlineEdit(); }
       else if (match("terminal")) { e.preventDefault(); setBottomOpen((v) => !v); setBottomTab("terminal"); }
       else if (match("sidebar")) { e.preventDefault(); setSidebarOpen((v) => !v); }
@@ -1276,8 +1334,18 @@ export default function EditorApp() {
       else if (match("debug")) { e.preventDefault(); showView("debug"); }
       else if (match("extensions")) { e.preventDefault(); showView("extensions"); }
       else {
-        const contributed = contributions.keybindings.find((k) =>
-          matchKeybinding(e, k.key),
+        const target = e.target as HTMLElement | null;
+        const typing =
+          !!target &&
+          (target.tagName === "INPUT" ||
+            target.tagName === "TEXTAREA" ||
+            target.tagName === "SELECT" ||
+            target.isContentEditable);
+        const contributed = contributions.keybindings.find(
+          (k) =>
+            matchKeybinding(e, k.key) &&
+            // A plain-key extension binding must never eat typed text.
+            (!typing || e.ctrlKey || e.metaKey),
         );
         if (contributed) {
           e.preventDefault();
@@ -1288,7 +1356,7 @@ export default function EditorApp() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [keybindings, openInlineEdit, takeSnapshot, formatActive, showView, zen, contributions, runExtCommand]);
+  }, [keybindings, openInlineEdit, takeSnapshot, formatActive, showView, zen, contributions, runExtCommand, sidebarOpen, paletteOpen, aboutOpen, gotoOpen, inlineEdit, refsDialog]);
 
   const openTabs = openIds
     .map((id) => nodes.find((n) => n.id === id))
@@ -1378,6 +1446,8 @@ export default function EditorApp() {
                 className={view === a.id && sidebarOpen ? "active" : ""}
                 title={t(lang, a.labelKey)}
                 aria-label={t(lang, a.labelKey)}
+                aria-expanded={view === a.id && sidebarOpen}
+                aria-controls="sidebar"
                 onClick={() => {
                   if (view === a.id) setSidebarOpen((v) => !v);
                   else showView(a.id);
@@ -1396,6 +1466,8 @@ export default function EditorApp() {
                   className={view === viewId && sidebarOpen ? "active" : ""}
                   title={`${v.name} (${v.extId})`}
                   aria-label={v.name}
+                  aria-expanded={view === viewId && sidebarOpen}
+                  aria-controls="sidebar"
                   onClick={() => {
                     if (view === viewId) setSidebarOpen((open) => !open);
                     else {
@@ -1411,8 +1483,61 @@ export default function EditorApp() {
           </nav>
         )}
 
+        {!zen && sidebarOpen && isMobile && (
+          <button
+            type="button"
+            className="sidebar-backdrop"
+            aria-label={t(lang, "closePanel")}
+            onClick={() => setSidebarOpen(false)}
+          />
+        )}
         {!zen && sidebarOpen && (
-          <aside className="sidebar" style={view === "assistant" ? { width: 360 } : undefined}>
+          <aside
+            id="sidebar"
+            className="sidebar"
+            aria-label={t(lang, ACTIVITY.find((a) => a.id === view)?.labelKey ?? "explorer")}
+            style={{
+              width: effectiveSidebarWidth(
+                sidebarWidth,
+                typeof window !== "undefined" ? window.innerWidth : 1440,
+                view,
+              ),
+            }}
+          >
+            <button
+              type="button"
+              className="sidebar-close"
+              aria-label={t(lang, "closePanel")}
+              title={`${t(lang, "closePanel")} (${keybindings.sidebar})`}
+              onClick={() => setSidebarOpen(false)}
+            >
+              ✕
+            </button>
+            <div
+              className="sidebar-resizer"
+              role="separator"
+              aria-orientation="vertical"
+              aria-label="Resize sidebar"
+              tabIndex={0}
+              onPointerDown={(e) => {
+                e.preventDefault();
+                const startX = e.clientX;
+                const startWidth = sidebarWidth;
+                const move = (ev: PointerEvent) =>
+                  setSidebarWidth(clampSidebarWidth(startWidth + (ev.clientX - startX)));
+                const up = () => {
+                  window.removeEventListener("pointermove", move);
+                  window.removeEventListener("pointerup", up);
+                };
+                window.addEventListener("pointermove", move);
+                window.addEventListener("pointerup", up);
+              }}
+              onDoubleClick={() => setSidebarWidth(SIDEBAR_DEFAULT_WIDTH)}
+              onKeyDown={(e) => {
+                if (e.key === "ArrowLeft") { e.preventDefault(); setSidebarWidth((w) => clampSidebarWidth(w - 16)); }
+                if (e.key === "ArrowRight") { e.preventDefault(); setSidebarWidth((w) => clampSidebarWidth(w + 16)); }
+              }}
+            />
             {view === "explorer" && (
               <Explorer
                 nodes={nodes}
@@ -1572,7 +1697,7 @@ export default function EditorApp() {
         )}
 
         <section className="editor-wrap">
-          <div className="tabs" role="tablist">
+          <div className="tabs" role="tablist" ref={tabsRef}>
             {openTabs.map((n) => (
               <button
                 key={n.id}
@@ -1608,9 +1733,9 @@ export default function EditorApp() {
               <button className="btn small" onClick={formatActive} title={`Format document (${keybindings.format})`}>
                 {t(lang, "format")}
               </button>
-              <button className="btn small" onClick={renameSymbolAtCursor}>Rename symbol</button>
-              <button className="btn small" onClick={goToDefinition}>Definition</button>
-              <button className="btn small" onClick={showReferences}>References</button>
+              <button className="btn small hide-mobile" onClick={renameSymbolAtCursor}>Rename symbol</button>
+              <button className="btn small hide-mobile" onClick={goToDefinition}>Definition</button>
+              <button className="btn small hide-mobile" onClick={showReferences}>References</button>
               {(contributions.menus["editor/title"] ?? []).map((item) => {
                 const cmd = contributions.commands.find((c) => c.command === item.command);
                 return (
@@ -1663,7 +1788,7 @@ export default function EditorApp() {
                   <div className="logo-mark" style={{ width: 56, height: 56, fontSize: 28, margin: "0 auto" }}>W</div>
                   <h1>WHYTRL Code</h1>
                   <p className="muted">
-                    A WHYTRL product, v3.1. Open a file from the Explorer, or press{" "}
+                    A WHYTRL product, v3.2. Open a file from the Explorer, or press{" "}
                     <span className="kbd">{keybindings.palette}</span> for commands.{" "}
                     <span className="kbd">{keybindings.inlineEdit}</span> inline-edits a selection.
                   </p>
@@ -1701,6 +1826,10 @@ export default function EditorApp() {
               onAction={handleTerminalAction}
               onOpenProblem={openProblem}
               onClose={() => setBottomOpen(false)}
+              height={bottomHeight}
+              onHeightChange={(h) =>
+                setBottomHeight(clampBottomHeight(h, window.innerHeight))
+              }
             />
           )}
         </section>
@@ -1708,7 +1837,7 @@ export default function EditorApp() {
 
       {!zen && (
         <footer className="statusbar">
-          <span>WHYTRL Code v3.1</span>
+          <span>WHYTRL Code v3.2</span>
           <button onClick={() => showView("source")} title="Local source control">
             ⑂ {changes.length} change{changes.length === 1 ? "" : "s"}
           </button>

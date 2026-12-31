@@ -10,9 +10,25 @@ No installation is required to use the editor itself; this repository holds
 its standalone codebase (Next.js 15 + TypeScript + React 19, with no other
 runtime dependencies).
 
-Current version: **3.1**
+Current version: **3.2**
 
 **Live:** https://whytrl-code.vercel.app — open it in your browser, no install needed.
+
+## What's new in v3.2
+
+- **Sidebar fixed on phones** — visible ✕ close button in every view,
+  tap-outside backdrop, opening a file auto-closes the sidebar, and it
+  starts closed on small screens (your open/closed choice is remembered).
+  The FIDARAR AI panel no longer overflows narrow screens.
+- **Resizable layout** — drag the sidebar's right edge or the bottom
+  panel's top edge (keyboard arrows work too; double-click resets the
+  sidebar). Sizes persist in localStorage.
+- **Mobile polish** — header/status bar no longer overflow, file
+  rename/delete actions are reachable by touch, the active tab scrolls
+  into view.
+- **Shortcut fixes** — Ctrl+Shift+P toggles the palette, editor
+  shortcuts no longer fire behind open dialogs, and plain-key extension
+  bindings cannot swallow typed text.
 
 ## Features
 
@@ -290,7 +306,11 @@ Email: [officialwhytrl@gmail.com](mailto:officialwhytrl@gmail.com)
 **WHYTRL Code** হলো WHYTRL (Why Technology And Research Labs)-এর একটি
 প্রোডাক্ট — ব্রাউজারেই চলা একটি কোড এডিটর। এই রিপোজিটরিতে এর স্বতন্ত্র
 কোডবেস আছে (Next.js 15 + TypeScript + React 19, অন্য কোনো runtime
-dependency নেই)। বর্তমান সংস্করণ: **3.1**।
+dependency নেই)। বর্তমান সংস্করণ: **3.2**।
+
+**v3.2-এ নতুন:** ফোনে সাইডবার ঠিক করা হয়েছে — ✕ বাটন, বাইরে ট্যাপ করলে
+বন্ধ, ফাইল খুললে নিজে থেকে সরে যায়, ছোট স্ক্রিনে শুরুতে বন্ধ থাকে।
+ডেস্কটপে সাইডবার ও নিচের প্যানেল টেনে ছোট-বড় করা যায়, সাইজ মনে থাকে।
 
 ### যা যা আছে
 

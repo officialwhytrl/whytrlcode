@@ -26,6 +26,8 @@ export default function CommandPalette({ commands, onClose }: Props) {
     return commands.filter((c) => c.label.toLowerCase().includes(q)).slice(0, 30);
   }, [commands, query]);
 
+  const safeIdx = Math.min(idx, Math.max(0, filtered.length - 1));
+
   const choose = (c?: PaletteCommand) => {
     if (!c) return;
     onClose();
@@ -44,14 +46,14 @@ export default function CommandPalette({ commands, onClose }: Props) {
             if (e.key === "Escape") onClose();
             if (e.key === "ArrowDown") { e.preventDefault(); setIdx((i) => Math.min(i + 1, filtered.length - 1)); }
             if (e.key === "ArrowUp") { e.preventDefault(); setIdx((i) => Math.max(i - 1, 0)); }
-            if (e.key === "Enter") choose(filtered[idx]);
+            if (e.key === "Enter") choose(filtered[safeIdx]);
           }}
           aria-label="Command palette"
         />
         <div className="items">
           {filtered.length === 0 && <p className="muted pad">No matching commands.</p>}
           {filtered.map((c, i) => (
-            <button key={c.id} className={i === idx ? "sel" : ""} onClick={() => choose(c)}>
+            <button key={c.id} className={i === safeIdx ? "sel" : ""} onClick={() => choose(c)}>
               <span>{c.label}</span>
               {c.hint && <span className="hint">{c.hint}</span>}
             </button>

@@ -11,13 +11,20 @@ export function AboutDialog({ onClose }: { onClose: () => void }) {
           <span className="logo-mark">W</span>
           <span>
             WHYTRL Code
-            <small>A WHYTRL product · v3.1</small>
+            <small>A WHYTRL product · v3.2</small>
           </span>
         </div>
         <p>
           WHYTRL Code is a code editor by <b>WHYTRL</b> (Why Technology And Research Labs) —
           built to ask <i>why</i> and <i>how</i>, in English and বাংলা.
         </p>
+        <h3>What&apos;s new in v3.2</h3>
+        <ul style={{ lineHeight: 1.7 }}>
+          <li>Sidebar fixed on phones: a visible ✕ close button, tap-outside backdrop, opening a file auto-closes it, and it starts closed on small screens (your choice is remembered)</li>
+          <li>Drag-resizable sidebar and bottom panel on desktop (double-click the sidebar edge to reset); sizes and open/closed state are remembered</li>
+          <li>Mobile polish: header/status bar no longer overflow, file actions work by touch, FIDARAR AI panel never exceeds the screen width</li>
+          <li>Shortcut fixes: command palette toggles, editor shortcuts no longer fire behind dialogs, plain-key extension bindings cannot eat typed text</li>
+        </ul>
         <h3>What&apos;s new in v3.1</h3>
         <ul style={{ lineHeight: 1.7 }}>
           <li>VS Code-style extension system — WHYTRL Extension Gallery (Ctrl+Shift+X) with search, categories, details, install/enable/disable/uninstall/update</li>

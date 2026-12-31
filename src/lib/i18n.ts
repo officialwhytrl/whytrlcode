@@ -28,6 +28,7 @@ export const STRINGS = {
     format: "Format",
     debug: "Debug",
     share: "Share",
+    closePanel: "Close panel",
   },
   bn: {
     explorer: "এক্সপ্লোরার",
@@ -50,6 +51,7 @@ export const STRINGS = {
     format: "ফরম্যাট",
     debug: "ডিবাগ",
     share: "শেয়ার",
+    closePanel: "প্যানেল বন্ধ করুন",
   },
 } as const;
 

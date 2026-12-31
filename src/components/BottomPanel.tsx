@@ -17,6 +17,8 @@ interface Props {
   onAction: (action: TerminalAction) => void;
   onOpenProblem: (problem: Problem) => void;
   onClose: () => void;
+  height: number;
+  onHeightChange: (height: number) => void;
 }
 
 export default function BottomPanel(props: Props) {
@@ -50,8 +52,34 @@ export default function BottomPanel(props: Props) {
     }
   };
 
+  const startResize = (e: React.PointerEvent) => {
+    e.preventDefault();
+    const startY = e.clientY;
+    const startHeight = props.height;
+    const move = (ev: PointerEvent) =>
+      props.onHeightChange(startHeight + (startY - ev.clientY));
+    const up = () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+  };
+
   return (
-    <div className="bottom">
+    <div className="bottom" style={{ height: props.height }}>
+      <div
+        className="bottom-resizer"
+        role="separator"
+        aria-orientation="horizontal"
+        aria-label="Resize panel"
+        tabIndex={0}
+        onPointerDown={startResize}
+        onKeyDown={(e) => {
+          if (e.key === "ArrowUp") { e.preventDefault(); props.onHeightChange(props.height + 24); }
+          if (e.key === "ArrowDown") { e.preventDefault(); props.onHeightChange(props.height - 24); }
+        }}
+      />
       <div className="bottom-tabs">
         {(["terminal", "output", "problems"] as BottomTab[]).map((t) => (
           <button key={t} className={props.tab === t ? "active" : ""} onClick={() => props.onTabChange(t)}>
