@@ -12,6 +12,8 @@ runtime dependencies).
 
 Current version: **3.1**
 
+**Live:** https://whytrl-code.vercel.app — open it in your browser, no install needed.
+
 ## Features
 
 ### Editing
