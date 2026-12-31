@@ -18,7 +18,8 @@ export type KeyAction =
   | "snapshot"
   | "format"
   | "debug"
-  | "extensions";
+  | "extensions"
+  | "references";
 
 export const KEY_ACTIONS: KeyAction[] = [
   "palette",
@@ -29,6 +30,7 @@ export const KEY_ACTIONS: KeyAction[] = [
   "format",
   "debug",
   "extensions",
+  "references",
 ];
 
 export const DEFAULT_KEYBINDINGS: Record<KeyAction, string> = {
@@ -40,6 +42,7 @@ export const DEFAULT_KEYBINDINGS: Record<KeyAction, string> = {
   format: "shift+alt+f",
   debug: "ctrl+alt+d",
   extensions: "ctrl+shift+x",
+  references: "shift+f12",
 };
 
 const MODIFIER_ALIASES: Record<string, string> = {

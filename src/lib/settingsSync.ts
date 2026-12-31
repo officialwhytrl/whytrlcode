@@ -76,6 +76,7 @@ export function buildSettingsExport(
       wordWrap: input.settings.wordWrap,
       minimap: input.settings.minimap,
       lineNumbers: input.settings.lineNumbers,
+      nextEdit: input.settings.nextEdit,
     },
     keybindings,
     layout: sanitizeLayout(input.layout),
@@ -207,7 +208,7 @@ export function parseSettingsImport(text: string): SettingsImportResult {
         settings.tabSize = s.tabSize;
         count += 1;
       } else if (s.tabSize !== undefined) skipped.push("settings.tabSize (must be 2 or 4)");
-      for (const key of ["wordWrap", "minimap", "lineNumbers"] as const) {
+      for (const key of ["wordWrap", "minimap", "lineNumbers", "nextEdit"] as const) {
         if (typeof s[key] === "boolean") {
           settings[key] = s[key];
           count += 1;
@@ -260,7 +261,7 @@ export function parseSettingsImport(text: string): SettingsImportResult {
   if (file.uiLang !== undefined) {
     if (file.uiLang === "en" || file.uiLang === "bn") {
       value.uiLang = file.uiLang;
-      applied.push(`UI language (${file.uiLang === "bn" ? "বাংলা" : "English"})`);
+      applied.push(`UI language (${file.uiLang === "bn" ? "Bangla" : "English"})`);
     } else {
       skipped.push("uiLang (must be \"en\" or \"bn\")");
     }

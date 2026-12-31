@@ -157,3 +157,24 @@ export function renameSymbol(
   });
   return { nodes: next, count, filesChanged };
 }
+
+export interface ReferenceGroup {
+  path: string;
+  refs: ReferenceHit[];
+}
+
+/** Group reference hits by file, preserving first-seen file order. */
+export function groupReferences(refs: ReferenceHit[]): ReferenceGroup[] {
+  const groups: ReferenceGroup[] = [];
+  const byPath = new Map<string, ReferenceGroup>();
+  for (const ref of refs) {
+    let group = byPath.get(ref.path);
+    if (!group) {
+      group = { path: ref.path, refs: [] };
+      byPath.set(ref.path, group);
+      groups.push(group);
+    }
+    group.refs.push(ref);
+  }
+  return groups;
+}

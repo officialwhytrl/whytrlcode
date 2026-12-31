@@ -354,15 +354,15 @@ const themesPlus = pack(
 const languageBn = pack(
   {
     name: "language-bn",
-    displayName: "বাংলা UI (Bangla Language Pack)",
-    description: "বাংলা UI — show the WHYTRL Code interface in বাংলা (Bangla).",
+    displayName: "Bangla UI (Bangla Language Pack)",
+    description: "Show the WHYTRL Code interface in Bangla.",
     categories: ["Language Packs"],
     icon: "🇧🇩",
   },
   [
-    "# বাংলা UI (Bangla Language Pack)",
+    "# Bangla UI (Bangla Language Pack)",
     "",
-    "Built into WHYTRL Code. Shows the editor interface in বাংলা (Bangla).",
+    "Built into WHYTRL Code. Shows the editor interface in Bangla.",
     "",
     "WHYTRL Code-এর ইন্টারফেস বাংলায় দেখুন।",
   ].join("\n"),
@@ -455,7 +455,7 @@ const fidararPromptPack = recommended(
             type: "string",
             default: "en",
             enum: ["en", "bn"],
-            description: "Language for inserted FIDARAR AI prompt comments (en = English, bn = বাংলা).",
+            description: "Language for inserted FIDARAR AI prompt comments (en = English, bn = Bangla).",
           },
         },
       },
@@ -471,7 +471,7 @@ const fidararPromptPack = recommended(
     "- **Ask FIDARAR AI to Explain Selection** — select code and a",
     "  FIDARAR AI explain-request comment block is added below it.",
     "",
-    "Set `fidararPrompts.language` to `bn` for বাংলা prompt comments.",
+    "Set `fidararPrompts.language` to `bn` for Bangla prompt comments.",
     "Runs in the sandboxed extension host; asks for editor read/write,",
     "message and storage permission.",
   ].join("\n"),
@@ -573,7 +573,7 @@ module.exports = { activate: activate };
 const banglaSnippets = recommended(
   {
     name: "bangla-snippets",
-    displayName: "Bangla Snippets (বাংলা স্নিপেট)",
+    displayName: "Bangla Snippets",
     description:
       "বাংলা বিবরণসহ স্নিপেট — JavaScript, Python ও HTML-এর জন্য সহজ বাংলা-বর্ণনার কোড স্নিপেট।",
     categories: ["Snippets"],
@@ -627,7 +627,7 @@ const banglaSnippets = recommended(
     },
   },
   [
-    "# Bangla Snippets (বাংলা স্নিপেট)",
+    "# Bangla Snippets",
     "",
     "বাংলা বিবরণসহ কোড স্নিপেট — যারা বাংলায় শিখছেন তাদের জন্য।",
     "",

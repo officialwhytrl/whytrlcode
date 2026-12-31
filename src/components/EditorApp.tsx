@@ -89,7 +89,8 @@ import {
   type LocalCommit,
 } from "@/lib/sourceControl";
 import { loadJson, saveJson } from "@/lib/storage";
-import { findDefinition, findReferences, renameSymbol, wordAt } from "@/lib/symbols";
+import { parseConflicts, resolveConflict, type ConflictChoice } from "@/lib/mergeConflicts";
+import { findDefinition, findReferences, groupReferences, renameSymbol, wordAt } from "@/lib/symbols";
 import { defaultAutomations, type Automation } from "@/lib/tasks";
 import { executeCommand, type TerminalAction } from "@/lib/terminal";
 import { runAllTests } from "@/lib/testRunner";
@@ -119,6 +120,8 @@ import {
   HistoryPanel,
   OutlinePanel,
   ProblemsPanel,
+  ReferencesPanel,
+  type ReferencesState,
   SearchPanel,
   SettingsPanel,
 } from "./SidebarPanels";
@@ -128,7 +131,7 @@ import TestsPanel from "./TestsPanel";
 
 type SidebarView =
   | "explorer" | "search" | "source" | "outline" | "problems" | "history"
-  | "assistant" | "debug" | "tests" | "tasks" | "extensions" | "comments" | "settings"
+  | "assistant" | "debug" | "tests" | "tasks" | "extensions" | "comments" | "settings" | "references"
   | `extview:${string}`;
 
 const ACTIVITY: { id: SidebarView; icon: string; labelKey: string }[] = [
@@ -136,6 +139,7 @@ const ACTIVITY: { id: SidebarView; icon: string; labelKey: string }[] = [
   { id: "search", icon: "🔍", labelKey: "search" },
   { id: "source", icon: "⑂", labelKey: "sourceControl" },
   { id: "outline", icon: "☰", labelKey: "outline" },
+  { id: "references", icon: "⌖", labelKey: "references" },
   { id: "problems", icon: "⚠", labelKey: "problems" },
   { id: "history", icon: "🕘", labelKey: "history" },
   { id: "assistant", icon: "✨", labelKey: "assistant" },
@@ -194,6 +198,7 @@ export default function EditorApp() {
   const [breakpoints, setBreakpoints] = useState<Record<string, number[]>>({});
   const [debugLine, setDebugLine] = useState<number | null>(null);
   const [inlineEdit, setInlineEdit] = useState<{ start: number; end: number; text: string } | null>(null);
+  const [referencesState, setReferencesState] = useState<ReferencesState | null>(null);
   const [refsDialog, setRefsDialog] = useState<{
     title: string;
     items: { path: string; line: number; text?: string }[];
@@ -290,7 +295,7 @@ export default function EditorApp() {
       setActiveId(first?.id ?? null);
     }
     setTheme(loadJson<string>("theme", "midnight"));
-    setSettings(loadJson<EditorSettings>("settings", DEFAULT_SETTINGS));
+    setSettings({ ...DEFAULT_SETTINGS, ...loadJson<Partial<EditorSettings>>("settings", {}) });
     setSnapshots(loadJson<Snapshot[]>("snapshots", []));
     const savedExts = loadJson<InstalledExtension[] | null>("extInstalled", null);
     if (savedExts) {
@@ -451,6 +456,20 @@ export default function EditorApp() {
     setNotice(msg);
     window.setTimeout(() => setNotice(""), 4000);
   }, []);
+
+  const activeConflicts = useMemo(
+    () => (activeNode ? parseConflicts(activeNode.content ?? "") : []),
+    [activeNode],
+  );
+  const resolveActiveConflict = useCallback(
+    (index: number, choice: ConflictChoice) => {
+      if (!activeNode) return;
+      const next = resolveConflict(activeNode.content ?? "", index, choice);
+      setNodes((prev) => updateContent(prev, activeNode.id, next));
+      flash(t(lang, "conflictResolved"));
+    },
+    [activeNode, flash, lang],
+  );
 
   /* ---------- extension system (v3.1) ---------- */
   nodesRef.current = nodes;
@@ -1209,14 +1228,18 @@ export default function EditorApp() {
 
   const showReferences = useCallback(() => {
     const w = wordAtCursor();
-    if (!w) return flash("Place the cursor on a symbol first.");
+    if (!w) return flash(t(lang, "placeCursorOnSymbol"));
     const refs = findReferences(nodes, w.word);
-    if (refs.length === 0) return flash(`No references to "${w.word}" found.`);
-    setRefsDialog({
-      title: `${refs.length} reference(s) to ${w.word}`,
-      items: refs.map((r) => ({ path: r.path, line: r.line, text: r.lineText.trim() })),
+    if (refs.length === 0) return flash(t(lang, "noReferences"));
+    setReferencesState({
+      symbol: w.word,
+      groups: groupReferences(refs),
+      definitionKeys: findDefinition(nodes, w.word).map((d) => `${d.path}:${d.line}`),
+      total: refs.length,
     });
-  }, [wordAtCursor, nodes, flash]);
+    setView("references");
+    setSidebarOpen(true);
+  }, [wordAtCursor, nodes, flash, lang]);
 
   /* ---------- assistant / agent / inline ---------- */
   const applyAssistantCode = (code: string, mode: "insert" | "append" | "replace") => {
@@ -1423,7 +1446,8 @@ export default function EditorApp() {
       { id: "format-all", label: "Format all files", run: () => flash(`Formatted ${formatAll()} file(s)`) },
       { id: "rename-symbol", label: "Rename symbol…", run: renameSymbolAtCursor },
       { id: "definition", label: "Go to definition", run: goToDefinition },
-      { id: "references", label: "Find all references", run: showReferences },
+      { id: "references", label: t(lang, "findReferences"), hint: keybindings.references, run: showReferences },
+      { id: "next-edit-toggle", label: `${t(lang, "nextEdit")}: ${settings.nextEdit ? "off" : "on"}`, run: () => setSettings((s) => ({ ...s, nextEdit: !s.nextEdit })) },
       { id: "source", label: "Open Source Control", hint: `${changes.length} change(s)`, run: () => showView("source") },
       { id: "tests", label: "Run all tests", run: runTestsToOutput },
       { id: "tasks", label: "Open Tasks & automations", run: () => showView("tasks") },
@@ -1484,6 +1508,7 @@ export default function EditorApp() {
       else if (match("format")) { e.preventDefault(); formatActive(); }
       else if (match("debug")) { e.preventDefault(); showView("debug"); }
       else if (match("extensions")) { e.preventDefault(); showView("extensions"); }
+      else if (match("references")) { e.preventDefault(); showReferences(); }
       else {
         const target = e.target as HTMLElement | null;
         const typing =
@@ -1507,7 +1532,7 @@ export default function EditorApp() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [keybindings, openInlineEdit, takeSnapshot, formatActive, showView, zen, contributions, runExtCommand, sidebarOpen, paletteOpen, aboutOpen, gotoOpen, inlineEdit, refsDialog]);
+  }, [keybindings, openInlineEdit, takeSnapshot, formatActive, showView, showReferences, zen, contributions, runExtCommand, sidebarOpen, paletteOpen, aboutOpen, gotoOpen, inlineEdit, refsDialog]);
 
   const openTabs = openIds
     .map((id) => nodes.find((n) => n.id === id))
@@ -1541,7 +1566,7 @@ export default function EditorApp() {
             <span className="logo-mark">W</span>
             <span>
               WHYTRL Code
-              <small>A WHYTRL product</small>
+              <small>{t(lang, "productTagline")}</small>
             </span>
           </div>
           <button
@@ -1557,11 +1582,11 @@ export default function EditorApp() {
             </button>
           )}
           <button className="btn" onClick={() => setPreviewOpen((v) => !v)}>
-            {previewOpen ? "Hide preview" : t(lang, "preview")}
+            {previewOpen ? t(lang, "hidePreview") : t(lang, "preview")}
           </button>
           {richApplicable && (
             <button className="btn" onClick={() => setRichOpen((v) => !v)}>
-              {richOpen ? "Hide rich view" : "Rich view"}
+              {richOpen ? t(lang, "hideRichView") : t(lang, "richView")}
             </button>
           )}
           <button className="btn hide-mobile" onClick={() => setPaletteOpen(true)}>
@@ -1724,7 +1749,7 @@ export default function EditorApp() {
               />
             )}
             {view === "search" && (
-              <SearchPanel nodes={nodes} onOpenMatch={openMatch} onReplaceAll={replaceAll} />
+              <SearchPanel lang={lang} nodes={nodes} onOpenMatch={openMatch} onReplaceAll={replaceAll} />
             )}
             {view === "source" && (
               <SourcePanel
@@ -1750,11 +1775,19 @@ export default function EditorApp() {
               />
             )}
             {view === "outline" && (
-              <OutlinePanel node={activeNode} onJump={(line) => setJumpTo({ line, nonce: Date.now() })} />
+              <OutlinePanel lang={lang} node={activeNode} onJump={(line) => setJumpTo({ line, nonce: Date.now() })} />
             )}
-            {view === "problems" && <ProblemsPanel problems={problems} onOpen={openProblem} />}
+            {view === "problems" && <ProblemsPanel lang={lang} problems={problems} onOpen={openProblem} />}
+            {view === "references" && (
+              <ReferencesPanel
+                lang={lang}
+                state={referencesState}
+                onOpen={(path, line) => openPath(path, line)}
+              />
+            )}
             {view === "history" && (
               <HistoryPanel
+                lang={lang}
                 snapshots={snapshots}
                 onSnapshot={() => takeSnapshot()}
                 onRestore={restoreSnapshot}
@@ -1829,6 +1862,7 @@ export default function EditorApp() {
             )}
             {view === "comments" && (
               <CommentsPanel
+                lang={lang}
                 comments={comments}
                 activePath={activeNode?.path ?? null}
                 cursorLine={cursor.line}
@@ -1856,12 +1890,13 @@ export default function EditorApp() {
                 keybindings={keybindings}
                 onKeybindings={setKeybindings}
                 uiLang={uiLang}
+                lang={lang}
                 onExportSettings={handleExportSettings}
                 onImportSettings={() => settingsInputRef.current?.click()}
                 onUiLang={(l) => {
                   setUiLang(l);
                   if (l === "bn" && !extOn("language-bn")) {
-                    flash("Enable the বাংলা Language pack in Extensions to switch the UI.");
+                    flash(t(lang, "enableBanglaPack"));
                   }
                 }}
               />
@@ -1890,7 +1925,7 @@ export default function EditorApp() {
                 </span>
               </button>
             ))}
-            {openTabs.length === 0 && <span className="muted pad">No file open</span>}
+            {openTabs.length === 0 && <span className="muted pad">{t(lang, "noFileOpen")}</span>}
           </div>
 
           {activeNode && !zen && (
@@ -1906,9 +1941,9 @@ export default function EditorApp() {
               <button className="btn small" onClick={formatActive} title={`Format document (${keybindings.format})`}>
                 {t(lang, "format")}
               </button>
-              <button className="btn small hide-mobile" onClick={renameSymbolAtCursor}>Rename symbol</button>
-              <button className="btn small hide-mobile" onClick={goToDefinition}>Definition</button>
-              <button className="btn small hide-mobile" onClick={showReferences}>References</button>
+              <button className="btn small hide-mobile" onClick={renameSymbolAtCursor}>{t(lang, "renameSymbol")}</button>
+              <button className="btn small hide-mobile" onClick={goToDefinition}>{t(lang, "definition")}</button>
+              <button className="btn small hide-mobile" onClick={showReferences}>{t(lang, "references")}</button>
               {(contributions.menus["editor/title"] ?? []).map((item) => {
                 const cmd = contributions.commands.find((c) => c.command === item.command);
                 return (
@@ -1925,6 +1960,33 @@ export default function EditorApp() {
               <button className="btn small" onClick={() => showView("comments")}>
                 💬 {commentsForFile(comments, activeNode.path).filter((c) => !c.resolved).length}
               </button>
+            </div>
+          )}
+
+          {activeNode && activeConflicts.length > 0 && (
+            <div className="conflict-bar" role="alert">
+              <span className="conflict-label">
+                ⚠ {activeConflicts.length} {t(lang, "mergeConflicts")}
+              </span>
+              {activeConflicts.map((c) => (
+                <span key={c.index} className="row" style={{ gap: ".3rem", flexWrap: "wrap" }}>
+                  <span className="muted">
+                    #{c.index + 1} {lang === "bn" ? "লাইন" : "line"} {c.startLine}
+                    {c.currentLabel || c.incomingLabel
+                      ? ` (${c.currentLabel || "current"} ↔ ${c.incomingLabel || "incoming"})`
+                      : ""}
+                  </span>
+                  <button className="btn small" onClick={() => resolveActiveConflict(c.index, "current")}>
+                    {t(lang, "acceptCurrent")}
+                  </button>
+                  <button className="btn small" onClick={() => resolveActiveConflict(c.index, "incoming")}>
+                    {t(lang, "acceptIncoming")}
+                  </button>
+                  <button className="btn small" onClick={() => resolveActiveConflict(c.index, "both")}>
+                    {t(lang, "acceptBoth")}
+                  </button>
+                </span>
+              ))}
             </div>
           )}
 
@@ -1953,6 +2015,7 @@ export default function EditorApp() {
                   debugLine={debugLine}
                   commentLines={activeCommentLines}
                   extraSnippets={extraSnippets}
+                  lang={lang}
                 />
               )
             ) : (
@@ -1961,12 +2024,12 @@ export default function EditorApp() {
                   <div className="logo-mark" style={{ width: 56, height: 56, fontSize: 28, margin: "0 auto" }}>W</div>
                   <h1>WHYTRL Code</h1>
                   <p className="muted">
-                    A WHYTRL product, v3.3. Open a file from the Explorer, or press{" "}
-                    <span className="kbd">{keybindings.palette}</span> for commands.{" "}
-                    <span className="kbd">{keybindings.inlineEdit}</span> inline-edits a selection.
+                    {t(lang, "welcomeText")}{" "}
+                    <span className="kbd">{keybindings.palette}</span> {t(lang, "welcomeText2")}{" "}
+                    <span className="kbd">{keybindings.inlineEdit}</span> {t(lang, "welcomeText3")}
                   </p>
                   <button className="btn primary" onClick={() => openPath("index.html")}>
-                    Open starter project
+                    {t(lang, "openStarter")}
                   </button>
                 </div>
               </div>
@@ -2010,14 +2073,14 @@ export default function EditorApp() {
 
       {!zen && (
         <footer className="statusbar">
-          <span>WHYTRL Code v3.3</span>
+          <span>WHYTRL Code v3.4</span>
           <button onClick={() => showView("source")} title="Local source control">
-            ⑂ {changes.length} change{changes.length === 1 ? "" : "s"}
+            ⑂ {changes.length} {t(lang, changes.length === 1 ? "change" : "changes")}
           </button>
           <button onClick={() => { setBottomOpen(true); setBottomTab("problems"); }}>
             ✖ {errorCount} ⚠ {problems.filter((p) => p.severity === "warning").length}
           </button>
-          <span className="hide-mobile">Auto-save on</span>
+          <span className="hide-mobile">{t(lang, "autoSaveOn")}</span>
           {extStatusItems.map((item) => (
             <span key={`${item.extId}-${item.id}`} title={item.tooltip ?? item.extId}>
               {item.text}
@@ -2031,7 +2094,7 @@ export default function EditorApp() {
             </>
           )}
           <span>{availableThemes.find((th) => th.id === theme)?.name}</span>
-          <span className="hide-mobile">A WHYTRL product</span>
+          <span className="hide-mobile">{t(lang, "productTagline")}</span>
         </footer>
       )}
       {zen && (
@@ -2040,12 +2103,12 @@ export default function EditorApp() {
           style={{ position: "fixed", bottom: 12, right: 12, zIndex: 50 }}
           onClick={() => setZen(false)}
         >
-          Exit zen (Esc)
+          {t(lang, "exitZen")}
         </button>
       )}
 
       {paletteOpen && <CommandPalette commands={commands} onClose={() => setPaletteOpen(false)} />}
-      {aboutOpen && <AboutDialog onClose={() => setAboutOpen(false)} />}
+      {aboutOpen && <AboutDialog lang={lang} onClose={() => setAboutOpen(false)} />}
       {diffSnapshot && (
         <DiffDialog snapshot={diffSnapshot} current={nodes} onClose={() => setDiffSnapshot(null)} />
       )}

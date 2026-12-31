@@ -3,6 +3,8 @@
 import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { completionsFor, expandSnippet, type Completion, type ContributedSnippet } from "@/lib/completions";
 import { highlightCode } from "@/lib/highlight";
+import { t, type UiLang } from "@/lib/i18n";
+import { suggestNextEdit } from "@/lib/nextEdit";
 import { extensionOf, type EditorSettings, type WorkspaceNode } from "@/lib/types";
 
 interface Props {
@@ -18,6 +20,7 @@ interface Props {
   commentLines?: Set<number>;
   snippetPacks?: string[];
   extraSnippets?: ContributedSnippet[];
+  lang?: UiLang;
 }
 
 const PAIRS: Record<string, string> = { "(": ")", "[": "]", "{": "}", '"': '"', "'": "'", "`": "`" };
@@ -130,9 +133,12 @@ function displayToOrig(pieces: Piece[], dOffset: number): number {
 
 export default function CodeEditor({
   node, settings, textareaRef, jumpTo, onChange, onCursor,
-  breakpoints, onToggleBreakpoint, debugLine, commentLines, snippetPacks, extraSnippets,
+  breakpoints, onToggleBreakpoint, debugLine, commentLines, snippetPacks, extraSnippets, lang = "en",
 }: Props) {
   const preRef = useRef<HTMLPreElement>(null);
+  const ghostRef = useRef<HTMLPreElement>(null);
+  const [cursorPos, setCursorPos] = useState(0);
+  const [dismissedFor, setDismissedFor] = useState("");
   const numbersRef = useRef<HTMLDivElement>(null);
   const [suggestions, setSuggestions] = useState<Completion[]>([]);
   const [selIdx, setSelIdx] = useState(0);
@@ -142,7 +148,7 @@ export default function CodeEditor({
   const ext = extensionOf(node.path);
   const isJs = ext === "js" || ext === "mjs";
 
-  useEffect(() => { setFolded(new Set()); setExtraSelections([]); }, [node.id]);
+  useEffect(() => { setFolded(new Set()); setExtraSelections([]); setDismissedFor(""); }, [node.id]);
 
   const ranges = useMemo(() => foldRangesOf(node.path, content), [node.path, content]);
   const foldStarts = useMemo(() => new Map(ranges.map((r) => [r.start, r])), [ranges]);
@@ -151,6 +157,18 @@ export default function CodeEditor({
     [content, folded, ranges],
   );
   const highlighted = useMemo(() => highlightCode(node.path, display) + "\n", [node.path, display]);
+  // Next-edit ghost text (v3.4): local heuristics, only when the
+  // autocomplete popup is closed (popup takes precedence), nothing is
+  // folded (display coordinates), and no multi-cursor is active.
+  const ghost = useMemo(() => {
+    if (!settings.nextEdit || suggestions.length > 0 || folded.size > 0) return null;
+    if (extraSelections.length > 0) return null;
+    if (dismissedFor === `${cursorPos}:${display.length}`) return null;
+    return suggestNextEdit(node.path, display, cursorPos, settings.tabSize);
+  }, [settings.nextEdit, settings.tabSize, suggestions.length, folded.size, extraSelections.length, dismissedFor, cursorPos, display, node.path]);
+  const ghostText = ghost
+    ? display.slice(0, cursorPos).replace(/[^\n]/g, " ") + ghost.insert
+    : "";
   const displayLineCount = display.split("\n").length;
 
   const syncScroll = () => {
@@ -160,12 +178,17 @@ export default function CodeEditor({
       preRef.current.scrollTop = ta.scrollTop;
       preRef.current.scrollLeft = ta.scrollLeft;
     }
+    if (ghostRef.current) {
+      ghostRef.current.scrollTop = ta.scrollTop;
+      ghostRef.current.scrollLeft = ta.scrollLeft;
+    }
     if (numbersRef.current) numbersRef.current.scrollTop = ta.scrollTop;
   };
 
   const reportCursor = () => {
     const ta = textareaRef.current;
     if (!ta) return;
+    setCursorPos(ta.selectionStart);
     const before = ta.value.slice(0, ta.selectionStart);
     const lines = before.split("\n");
     onCursor(displayLineOrig[lines.length - 1] ?? lines.length, lines[lines.length - 1].length + 1);
@@ -335,6 +358,21 @@ export default function CodeEditor({
       if (e.key === "Escape") { setSuggestions([]); return; }
     }
 
+    if (ghost && e.key === "Tab" && !e.shiftKey && s === en) {
+      e.preventDefault();
+      const insertAt = s;
+      setDismissedFor("");
+      applyDisplayEdit(
+        value.slice(0, insertAt) + ghost.insert + value.slice(en),
+        insertAt + ghost.cursorOffset,
+      );
+      return;
+    }
+    if (ghost && e.key === "Escape") {
+      setDismissedFor(`${s}:${value.length}`);
+      return;
+    }
+
     if (e.key === "Tab") {
       e.preventDefault();
       if (e.shiftKey) {
@@ -463,6 +501,11 @@ export default function CodeEditor({
       )}
       <div className={`code-scroll${settings.wordWrap ? " wrap-on" : ""}`}>
         <pre ref={preRef} style={fontStyle} aria-hidden dangerouslySetInnerHTML={{ __html: highlighted }} />
+        {ghost && (
+          <pre ref={ghostRef} className="ghost-text" style={fontStyle} aria-hidden>
+            {ghostText}
+          </pre>
+        )}
         <textarea
           ref={textareaRef}
           style={fontStyle}
@@ -482,6 +525,11 @@ export default function CodeEditor({
           onKeyUp={reportCursor}
           onBlur={() => setTimeout(() => setSuggestions([]), 150)}
         />
+        {ghost && (
+          <div className="ghost-hint" role="status">
+            ✨ {t(lang, ghost.reasonKey)} · {t(lang, "nextEditHint")}
+          </div>
+        )}
         {extraSelections.length > 0 && (
           <div className="mc-badge">
             {extraSelections.length + 1} cursors · type to edit all · Esc to clear

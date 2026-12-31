@@ -10,9 +10,34 @@ No installation is required to use the editor itself; this repository holds
 its standalone codebase (Next.js 15 + TypeScript + React 19, with no other
 runtime dependencies).
 
-Current version: **3.3**
+Current version: **3.4**
 
 **Live:** https://whytrl-code.vercel.app — open it in your browser, no install needed.
+
+## What's new in v3.4
+
+- **Language purity** — English mode is now fully English everywhere
+  (welcome, menus, panels, dialogs, status bar, assistant, About) with
+  no mixed Bangla text; Bangla mode is in Bangla except product names
+  (WHYTRL Code, FIDARAR AI) and technical terms. The only Bangla in
+  English UI is the language-toggle label itself and the Bangla
+  language/snippet extension packs' own content. A test guards this.
+- **Next-edit suggestion** — ghost text predicts the likely next edit
+  while you type: completing blocks (`if (…)`, `function …`, Python
+  `def …:`), calls (`console.` → `log();`), imports, HTML closing
+  tags, CSS values, and repeated numbered patterns. It is local
+  heuristics only — no AI model, no network — and honestly smaller
+  than Cursor Tab. **Tab** accepts, **Esc** dismisses, the
+  autocomplete popup always wins, and it can be toggled in Settings
+  or the command palette.
+- **Merge conflict resolver** — files containing Git conflict markers
+  (`<<<<<<<` / `=======` / `>>>>>>>`, diff3 `|||||||` supported) show
+  a bar above the editor with **Accept Current / Accept Incoming /
+  Accept Both** per conflict, and each conflict is counted as an
+  error in Problems until resolved.
+- **References panel** — **Shift+F12** (rebindable) or the command
+  palette lists every reference to the symbol at the cursor, grouped
+  by file with line previews and a definition badge; click to jump.
 
 ## What's new in v3.3
 
@@ -335,7 +360,15 @@ Email: [officialwhytrl@gmail.com](mailto:officialwhytrl@gmail.com)
 **WHYTRL Code** হলো WHYTRL (Why Technology And Research Labs)-এর একটি
 প্রোডাক্ট — ব্রাউজারেই চলা একটি কোড এডিটর। এই রিপোজিটরিতে এর স্বতন্ত্র
 কোডবেস আছে (Next.js 15 + TypeScript + React 19, অন্য কোনো runtime
-dependency নেই)। বর্তমান সংস্করণ: **3.3**।
+dependency নেই)। বর্তমান সংস্করণ: **3.4**।
+
+**v3.4-এ নতুন:** ভাষার বিশুদ্ধতা — ইংরেজি মোড পুরোপুরি ইংরেজি,
+বাংলা মোড বাংলায়, মিশ্র লেখা নেই। পরের এডিটের পরামর্শ — লেখার সময়
+ghost text সম্ভাব্য পরের এডিট আন্দাজ করে (শুধু local প্যাটার্ন, AI
+model নয়); Tab গ্রহণ, Esc বাতিল। মার্জ কনফ্লিক্ট সমাধান — কনফ্লিক্ট
+থাকলে এডিটরের উপরে বার: বর্তমানটি / আগতটি / দুটোই রাখুন, Problems-এও
+গণনা হয়। রেফারেন্স প্যানেল — Shift+F12 দিলে সিম্বলের সব রেফারেন্স ফাইল
+অনুযায়ী সাজানো থাকে, ক্লিকে সেই লাইনে যাওয়া যায়।
 
 **v3.3-এ নতুন:** Python এখন ব্রাউজারেই চলে — `.py` ফাইলে **Run**
 চাপলেই Pyodide (WebAssembly) দিয়ে আসল CPython চলবে, Output প্যানেলে

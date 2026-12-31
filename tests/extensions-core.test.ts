@@ -448,7 +448,7 @@ describe("GALLERY", () => {
     }
 
     expect(galleryById("language-bn")?.manifest.categories).toEqual(["Language Packs"]);
-    expect(galleryById("language-bn")?.manifest.description).toContain("বাংলা UI");
+    expect(galleryById("language-bn")?.manifest.description).toContain("Bangla");
     expect(
       galleryById("github-import")?.manifest.contributes?.commands?.[0],
     ).toMatchObject({ command: "whytrl.importGithub", title: "Import from GitHub…" });

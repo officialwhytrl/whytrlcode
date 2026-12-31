@@ -22,6 +22,8 @@ export interface EditorSettings {
   wordWrap: boolean;
   minimap: boolean;
   lineNumbers: boolean;
+  /** Next-edit ghost-text suggestion (v3.4), local heuristics only. */
+  nextEdit: boolean;
 }
 
 /** Built-in theme ids, or `ext:<publisher>.<name>:<themeId>` for contributed themes. */
@@ -51,6 +53,7 @@ export const DEFAULT_SETTINGS: EditorSettings = {
   wordWrap: false,
   minimap: true,
   lineNumbers: true,
+  nextEdit: true,
 };
 
 export function baseName(path: string): string {

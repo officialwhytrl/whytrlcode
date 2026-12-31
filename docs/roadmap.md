@@ -1,19 +1,24 @@
 # WHYTRL Code — Roadmap
 
 WHYTRL Code is a product of WHYTRL (Why Technology And Research Labs).
-Version 3.1 is the current web editor described in the
+Version 3.4 is the current web editor described in the
 [README](../README.md). v3.0 added Ask/Plan/Agent assistant modes with
 @file/@codebase context and diff-reviewed multi-file edits, inline edit,
 local source control with GitHub import, a JavaScript debugger,
 formatter/rename/references/folding/multi-cursor, a test runner, rich
 file views, tasks/automations, line comments, share-by-link, a shortcuts
-editor, and a বাংলা UI option. v3.1 turned the v3.0 built-in extension
+editor, and a Bangla UI option. v3.1 turned the v3.0 built-in extension
 packs into a real extension system: the built-in WHYTRL Extension
 Gallery (15 extensions), third-party `.whyext` packages installable from
 file/URL, a `package.json`-style manifest with contribution points and
 lazy activation events, and a sandboxed Web Worker extension host with a
 permissions consent prompt — see the
-[extension developer guide](extensions.md). This roadmap lists where the
+[extension developer guide](extensions.md). v3.2 fixed the mobile
+sidebar and made panels resizable; v3.3 added Python run in the
+browser, PWA/offline install and a settings sync file; v3.4 added
+language purity (fully English EN mode, Bangla BN mode), a local
+next-edit ghost-text suggestion, a merge-conflict resolver and a
+references panel. This roadmap lists where the
 product is planned to go next.
 
 **How to read this document:** everything below is *planned*, not

@@ -59,8 +59,8 @@ export const EXTENSIONS: ExtensionDef[] = [
   },
   {
     id: "language-bn",
-    name: "বাংলা UI",
-    description: "Show the editor interface in বাংলা (Bangla).",
+    name: "Bangla UI",
+    description: "Show the editor interface in Bangla.",
     icon: "🇧🇩",
     defaultEnabled: false,
   },

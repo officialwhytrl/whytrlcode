@@ -74,7 +74,7 @@ how it looks, that logic belongs in `src/lib`.
 | `diff.ts`         | Line diff (LCS) between two versions of a file, capped so very large files degrade gracefully instead of hanging. |
 | `zip.ts`          | Minimal ZIP writer (STORE method, no compression) with its own CRC-32, so workspace export needs no third-party dependency. See "ZIP writer". |
 | `storage.ts`      | localStorage persistence helpers (namespaced keys, JSON load/save with safe fallbacks). See "Persistence". |
-| `assistant.ts`    | FIDARAR AI logic: action/language types, the local-mode analyzer (built-in heuristics in বাংলা and English), and request/response shaping shared by the panel and the server route. |
+| `assistant.ts`    | FIDARAR AI logic: action/language types, the local-mode analyzer (built-in heuristics in Bangla and English), and request/response shaping shared by the panel and the server route. |
 | `agent.ts`        | Ask/Plan/Agent logic: @file/@codebase mention parsing, codebase context building, local plan generation, real local multi-file edit proposals + apply, and inline-edit transforms. |
 | `sourceControl.ts`| Local source control: change computation vs a base snapshot, stage/commit, restore/discard per file. Browser-storage only — not Git. |
 | `githubImport.ts` | Import a public GitHub repo (unauthenticated API + raw files, caps, binary skips, honest rate-limit errors). |
@@ -91,7 +91,9 @@ how it looks, that logic belongs in `src/lib`.
 | `tasks.ts`        | `package.json` script parsing and saved automations (step sequences). |
 | `share.ts`        | Workspace share encoding (URL hash / share file) and line comments. |
 | `keybindings.ts`  | Rebindable shortcut definitions, matching, conflict detection. |
-| `i18n.ts`         | English/বাংলা UI strings for the main chrome. |
+| `i18n.ts`         | English/Bangla UI strings for the main chrome, with language purity: EN strings contain no Bangla script (test-enforced). |
+| `nextEdit.ts`     | Next-edit ghost-text heuristics (v3.4): block/call/import/tag/value completion and repeated numbered patterns. Local only, no model. |
+| `mergeConflicts.ts` | Git merge-conflict marker parsing (incl. diff3) and Accept Current/Incoming/Both resolution (v3.4). |
 
 `src/data/starter.ts` holds the starter project every new workspace begins
 with (`index.html`, `style.css`, `script.js`, `script.test.js`,

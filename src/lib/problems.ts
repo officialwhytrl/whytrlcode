@@ -1,3 +1,4 @@
+import { parseConflicts } from "./mergeConflicts";
 import { extensionOf, type WorkspaceNode } from "./types";
 
 export type ProblemSeverity = "error" | "warning" | "info";
@@ -24,6 +25,18 @@ export function checkFile(node: WorkspaceNode, options: CheckOptions = {}): Prob
   const problems: Problem[] = [];
   const lines = node.content.split("\n");
   const ext = extensionOf(node.path);
+
+  // Unresolved merge conflicts (v3.4) are errors until resolved.
+  for (const conflict of parseConflicts(node.content)) {
+    problems.push({
+      nodeId: node.id,
+      path: node.path,
+      line: conflict.startLine,
+      severity: "error",
+      message: `Merge conflict (${conflict.currentLabel || "current"} vs ${conflict.incomingLabel || "incoming"}) — resolve it from the bar above the editor`,
+      source: "whytrl-merge",
+    });
+  }
 
   lines.forEach((line, i) => {
     const todo = TODO_RE.exec(line);

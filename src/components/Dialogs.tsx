@@ -1,9 +1,11 @@
 "use client";
 
 import { diffLines } from "@/lib/diff";
+import { t, type UiLang } from "@/lib/i18n";
 import type { Snapshot, WorkspaceNode } from "@/lib/types";
 
-export function AboutDialog({ onClose }: { onClose: () => void }) {
+export function AboutDialog({ lang = "en", onClose }: { lang?: UiLang; onClose: () => void }) {
+  const bn = lang === "bn";
   return (
     <div className="overlay" onClick={onClose}>
       <div className="dialog" onClick={(e) => e.stopPropagation()}>
@@ -11,13 +13,34 @@ export function AboutDialog({ onClose }: { onClose: () => void }) {
           <span className="logo-mark">W</span>
           <span>
             WHYTRL Code
-            <small>A WHYTRL product · v3.3</small>
+            <small>{t(lang, "productTagline")} · v3.4</small>
           </span>
         </div>
         <p>
-          WHYTRL Code is a code editor by <b>WHYTRL</b> (Why Technology And Research Labs) —
-          built to ask <i>why</i> and <i>how</i>, in English and বাংলা.
+          {bn ? (
+            <>WHYTRL Code হলো <b>WHYTRL</b> (Why Technology And Research Labs)-এর কোড এডিটর — ইংরেজি ও বাংলায়, প্রশ্ন করে করে বানানোর জন্য তৈরি।</>
+          ) : (
+            <>WHYTRL Code is a code editor by <b>WHYTRL</b> (Why Technology And Research Labs) — built to ask <i>why</i> and <i>how</i>, in English and Bangla.</>
+          )}
         </p>
+        <h3>{bn ? "v3.4-এ নতুন" : "What's new in v3.4"}</h3>
+        <ul style={{ lineHeight: 1.7 }}>
+          {bn ? (
+            <>
+              <li>ভাষার বিশুদ্ধতা — ইংরেজি মোড পুরোপুরি ইংরেজি, বাংলা মোড বাংলায়; মিশ্র লেখা আর নেই</li>
+              <li>পরের এডিটের পরামর্শ — লেখার সময় ghost text সম্ভাব্য পরের এডিট আন্দাজ করে (local প্যাটার্ন, AI model নয়); Tab গ্রহণ, Esc বাতিল, সেটিংস/কমান্ড প্যালেট থেকে বন্ধ করা যায়</li>
+              <li>মার্জ কনফ্লিক্ট সমাধান — কনফ্লিক্ট থাকলে এডিটরের উপরে বার আসে: বর্তমানটি / আগতটি / দুটোই রাখুন; Problems-এও গণনা হয়</li>
+              <li>রেফারেন্স প্যানেল — Shift+F12 দিলে সিম্বলের সব রেফারেন্স ফাইল অনুযায়ী সাজানো, ক্লিকে সেই লাইনে যাওয়া যায়</li>
+            </>
+          ) : (
+            <>
+              <li>Language purity — English mode is fully English and Bangla mode is in Bangla; no more mixed text</li>
+              <li>Next-edit suggestion — ghost text predicts the likely next edit while you type (local patterns, not an AI model); Tab accepts, Esc dismisses, toggle in Settings or the command palette</li>
+              <li>Merge conflict resolver — conflicts show a bar above the editor with Accept Current / Incoming / Both, and are counted in Problems</li>
+              <li>References panel — Shift+F12 lists every reference to the symbol at the cursor, grouped by file; click to jump</li>
+            </>
+          )}
+        </ul>
         <h3>What&apos;s new in v3.3</h3>
         <ul style={{ lineHeight: 1.7 }}>
           <li>Python runs in the browser — press Run on a .py file (Pyodide/WebAssembly in a worker; first run downloads the runtime once, standard library only, input() not supported yet, runaway loops time out safely)</li>
@@ -46,24 +69,21 @@ export function AboutDialog({ onClose }: { onClose: () => void }) {
           <li>JavaScript debugger — breakpoints, step, watch expressions, variables</li>
           <li>Formatter, rename symbol, go-to-definition, references, folding, multi-cursor (Ctrl+D)</li>
           <li>Test runner, rich views (JSON tree, CSV table, images, Markdown, color picker), tasks &amp; automations</li>
-          <li>Line comments, share workspace by link/file, keyboard shortcuts editor, বাংলা UI option</li>
+          <li>Line comments, share workspace by link/file, keyboard shortcuts editor, Bangla UI option</li>
         </ul>
-        <h3>The WHYTRL family</h3>
+        <h3>{bn ? "WHYTRL পরিবার" : "The WHYTRL family"}</h3>
         <div className="family">
-          <div><b>Cyberlocked</b><span>Advanced security system platform</span></div>
-          <div><b>FIDARAR AI</b><span>WHYTRL&apos;s AI — the assistant inside WHYTRL Code</span></div>
-          <div><b>FIDARAR Business</b><span>Business communication platform</span></div>
-          <div><b>URDHO</b><span>Partner team</span></div>
+          <div><b>Cyberlocked</b><span>{bn ? "উন্নত নিরাপত্তা ব্যবস্থার প্ল্যাটফর্ম" : "Advanced security system platform"}</span></div>
+          <div><b>FIDARAR AI</b><span>{bn ? "WHYTRL-এর AI — WHYTRL Code-এর ভেতরের সহকারী" : "WHYTRL's AI — the assistant inside WHYTRL Code"}</span></div>
+          <div><b>FIDARAR Business</b><span>{bn ? "ব্যবসায়িক যোগাযোগের প্ল্যাটফর্ম" : "Business communication platform"}</span></div>
+          <div><b>URDHO</b><span>{bn ? "পার্টনার টিম" : "Partner team"}</span></div>
         </div>
         <p className="muted" style={{ marginTop: "1rem" }}>
-          Honest notes: Python runs in the browser (standard library; first run
-          downloads the runtime); C++ files are edit-only — download them to compile
-          on your computer. Files, commits and comments auto-save in this browser — source control
-          is local, not GitHub, and sharing is by link/file, not real-time multiplayer.
-          FIDARAR AI uses a real provider only when an API key is configured on the
-          server — otherwise it clearly runs in local mode with real, limited transforms.
+          {bn
+            ? "সৎ নোট: Python ব্রাউজারে চলে (standard library; প্রথমবার runtime ডাউনলোড হয়); C++ ফাইল শুধু edit করা যায় — compile করতে নিজের কম্পিউটারে ডাউনলোড করুন। ফাইল, commit ও মন্তব্য এই ব্রাউজারেই অটো-সেভ হয় — source control local, GitHub নয়, আর share হয় link/file দিয়ে, real-time নয়। FIDARAR AI আসল provider ব্যবহার করে শুধু server-এ API key থাকলে — নইলে স্পষ্টভাবে local mode-এ চলে।"
+            : "Honest notes: Python runs in the browser (standard library; first run downloads the runtime); C++ files are edit-only — download them to compile on your computer. Files, commits and comments auto-save in this browser — source control is local, not GitHub, and sharing is by link/file, not real-time multiplayer. FIDARAR AI uses a real provider only when an API key is configured on the server — otherwise it clearly runs in local mode with real, limited transforms."}
         </p>
-        <button className="btn primary" onClick={onClose}>Close</button>
+        <button className="btn primary" onClick={onClose}>{t(lang, "close")}</button>
       </div>
     </div>
   );

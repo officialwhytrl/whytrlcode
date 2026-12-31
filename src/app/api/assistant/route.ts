@@ -100,7 +100,7 @@ function localResponse(body: AssistantBody) {
 }
 
 function systemPrompt(body: AssistantBody): string {
-  const langName = body.lang === "bn" ? "Bangla (বাংলা)" : "English";
+  const langName = body.lang === "bn" ? "Bangla" : "English";
   const base = [
     "You are FIDARAR AI, the AI assistant inside WHYTRL Code, a code editor by WHYTRL (Why Technology And Research Labs). FIDARAR AI is WHYTRL's AI product.",
     `Answer in ${langName}. Be concise and practical.`,
