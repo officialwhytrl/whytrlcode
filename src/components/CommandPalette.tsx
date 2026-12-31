@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { Icon } from "./icons";
 
 export interface PaletteCommand {
   id: string;
@@ -51,9 +52,10 @@ export default function CommandPalette({ commands, onClose }: Props) {
           aria-label="Command palette"
         />
         <div className="items">
-          {filtered.length === 0 && <p className="muted pad">No matching commands.</p>}
+          {filtered.length === 0 && (<div className="empty-state"><Icon name="search" size={28} /><p>No matching commands.</p></div>)}
           {filtered.map((c, i) => (
             <button key={c.id} className={i === safeIdx ? "sel" : ""} onClick={() => choose(c)}>
+              <Icon name="chevron-right" size={14} />
               <span>{c.label}</span>
               {c.hint && <span className="hint">{c.hint}</span>}
             </button>

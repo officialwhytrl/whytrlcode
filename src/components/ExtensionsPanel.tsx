@@ -19,6 +19,7 @@ import {
   type InstalledExtension,
 } from "@/lib/extState";
 import { markdownToHtml } from "@/lib/run";
+import { ExtIcon, Icon } from "./icons";
 
 export interface ExtensionsPanelProps {
   installed: InstalledExtension[];
@@ -196,7 +197,12 @@ export default function ExtensionsPanel(props: ExtensionsPanelProps) {
         code extensions are not compatible with WHYTRL Code&apos;s API.
       </p>
 
-      {visible.length === 0 && <p className="muted">No extensions match.</p>}
+      {visible.length === 0 && (
+        <div className="empty-state">
+          <Icon name="extensions" size={34} />
+          <p>No extensions match your search.</p>
+        </div>
+      )}
       {visible.map((row) => (
         <ExtensionCard
           key={row.id}
@@ -213,15 +219,17 @@ export default function ExtensionsPanel(props: ExtensionsPanelProps) {
 function StateBadge({ row, active }: { row: Row; active: boolean }) {
   if (!row.installedExt) {
     return (
-      <span className="muted">
-        {row.gallery?.recommended ? "★ Recommended" : "Not installed"}
-      </span>
+      row.gallery?.recommended ? (
+        <span className="badge-pill recommended"><Icon name="star" size={12} /> Recommended</span>
+      ) : (
+        <span className="badge-pill">Not installed</span>
+      )
     );
   }
-  if (!row.installedExt.enabled) return <span className="muted">○ Disabled</span>;
+  if (!row.installedExt.enabled) return <span className="badge-pill"><Icon name="circle" size={11} /> Disabled</span>;
   return (
-    <span className="ok-t">
-      ● Enabled{active ? " · active" : ""}
+    <span className="badge-pill on">
+      <Icon name="dot" size={9} /> Enabled{active ? " · active" : ""}
       {updateAvailable(row.installedExt) ? " · update available" : ""}
     </span>
   );
@@ -272,10 +280,8 @@ function ExtensionCard({
 }: { row: Row; active: boolean; onOpen: () => void } & ExtensionsPanelProps) {
   const m = row.manifest;
   return (
-    <div className="row" style={{ alignItems: "flex-start", gap: ".6rem" }}>
-      <span style={{ fontSize: "1.25rem", lineHeight: 1.3 }} aria-hidden="true">
-        {m.icon ?? "🧩"}
-      </span>
+    <div className="row ext-card" style={{ alignItems: "flex-start", gap: ".75rem", padding: ".55rem .4rem", borderRadius: 10 }}>
+      <ExtIcon name={m.displayName ?? m.name} size={42} />
       <div style={{ flex: 1, minWidth: 0 }}>
         <button
           onClick={onOpen}
@@ -330,12 +336,10 @@ function ExtensionDetails({
   return (
     <div className="pad scroll" style={{ display: "flex", flexDirection: "column", gap: ".7rem" }}>
       <button className="btn small" style={{ alignSelf: "flex-start" }} onClick={onBack}>
-        ← Extensions
+        <Icon name="arrow-left" size={14} /> Extensions
       </button>
       <div className="row" style={{ alignItems: "flex-start", gap: ".6rem" }}>
-        <span style={{ fontSize: "2rem", lineHeight: 1.2 }} aria-hidden="true">
-          {m.icon ?? "🧩"}
-        </span>
+        <ExtIcon name={m.displayName ?? m.name} size={54} />
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{ fontWeight: 700, fontSize: "1.05rem" }}>
             {m.displayName ?? m.name}

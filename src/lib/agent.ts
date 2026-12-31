@@ -37,8 +37,8 @@ export interface Mentions {
 }
 
 const LOCAL_NOTE: Record<AgentLang, string> = {
-  bn: "ℹ️ Local mode: কোনো AI provider key সেট করা নেই, তাই এটি WHYTRL Code-এর built-in বিশ্লেষণ/রূপান্তর — আসল AI উত্তর নয়। .env.local-এ FIDARAR_AI_API_KEY দিলে আসল AI চালু হবে।",
-  en: "ℹ️ Local mode: no AI provider key is configured, so this is WHYTRL Code's built-in analysis/transformation — not a real AI answer. Set FIDARAR_AI_API_KEY in .env.local to enable real AI.",
+  bn: "Local mode: কোনো AI provider key সেট করা নেই, তাই এটি WHYTRL Code-এর built-in বিশ্লেষণ/রূপান্তর — আসল AI উত্তর নয়। .env.local-এ FIDARAR_AI_API_KEY দিলে আসল AI চালু হবে।",
+  en: "Local mode: no AI provider key is configured, so this is WHYTRL Code's built-in analysis/transformation — not a real AI answer. Set FIDARAR_AI_API_KEY in .env.local to enable real AI.",
 };
 
 const CODE_EXTS = new Set([

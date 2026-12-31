@@ -1,5 +1,5 @@
 /*
- * WHYTRL Code service worker (v3.4) — offline app shell.
+ * WHYTRL Code service worker (v3.5) — offline app shell.
  *
  * Strategy:
  * - Navigations: network-first (a new deploy is picked up at once when
@@ -16,7 +16,7 @@
  */
 "use strict";
 
-var CACHE_VERSION = "whytrl-code-v3.4.0";
+var CACHE_VERSION = "whytrl-code-v3.5.0";
 var SHELL_URLS = [
   "/",
   "/manifest.webmanifest",

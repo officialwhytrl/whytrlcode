@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { Icon } from "./icons";
 import {
   createDebugSession,
   formatDebugValue,
@@ -151,27 +152,27 @@ export default function DebugPanel({
 
       <div className="row" style={{ flexWrap: "wrap" }}>
         <button className="btn primary small" disabled={!isJavaScript || active} onClick={run}>
-          ▶ Run
+          <Icon name="play" size={14} /> Run
         </button>
         <button className="btn small" disabled={status !== "paused"} onClick={() => resume("continue")}>
-          Continue
+          <Icon name="play" size={14} /> Continue
         </button>
         <button className="btn small" disabled={status !== "paused"} onClick={() => resume("step")}>
-          Step
+          <Icon name="step" size={14} /> Step
         </button>
         <button
           className="btn small"
           disabled={!active}
           onClick={() => sessionRef.current?.stop()}
         >
-          Stop
+          <Icon name="stop" size={13} /> Stop
         </button>
         <span className="muted">{status}</span>
       </div>
 
       {pause && (
         <div className="row">
-          <span className="warn-t">⏸ Paused at line {pause.line}</span>
+          <span className="warn-t"><Icon name="pause" size={14} /> Paused at line {pause.line}</span>
           <button className="btn small" onClick={() => onJumpToLine(pause.line)}>
             Jump to line
           </button>
@@ -189,7 +190,7 @@ export default function DebugPanel({
         {sortedBreakpoints.map((line) => (
           <div key={line} className="row">
             <button className="result-row" onClick={() => onJumpToLine(line)}>
-              🔴 Line {line}
+              <span className="err"><Icon name="dot" size={11} /></span> Line {line}
             </button>
             <button
               className="btn small"

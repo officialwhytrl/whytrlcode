@@ -10,9 +10,28 @@ No installation is required to use the editor itself; this repository holds
 its standalone codebase (Next.js 15 + TypeScript + React 19, with no other
 runtime dependencies).
 
-Current version: **3.4**
+Current version: **3.5**
 
 **Live:** https://whytrl-code.vercel.app — open it in your browser, no install needed.
+
+## What's new in v3.5
+
+- **Professional design polish** — the whole chrome was redesigned to a
+  VS Code-standard design system while keeping WHYTRL's identity:
+  every emoji/text icon replaced by one consistent inline-SVG icon set
+  (activity bar, toolbar, tabs, status bar, panel tabs, extension
+  cards) plus file-type icons by extension with calm accent colors;
+  refined dark/light/ocean/rose theme palettes with contrast-checked
+  text, a calm professional status bar (no more solid banner), active
+  tab/activity indicators, hover/active/selected/focus-visible states
+  everywhere, subtle elevation and micro-interactions that respect
+  `prefers-reduced-motion`, and proper empty states.
+- **Welcome screen** — redesigned like VS Code: product wordmark and
+  tagline in the current language only, quick-action cards (New file,
+  Upload, Ask FIDARAR AI, Extensions, Settings, starter project), a
+  recent-files list, keyboard-shortcut hints and a version footer.
+  English mode stays fully English, Bangla mode fully Bangla, and the
+  assistant is FIDARAR AI in both.
 
 ## What's new in v3.4
 
@@ -360,7 +379,15 @@ Email: [officialwhytrl@gmail.com](mailto:officialwhytrl@gmail.com)
 **WHYTRL Code** হলো WHYTRL (Why Technology And Research Labs)-এর একটি
 প্রোডাক্ট — ব্রাউজারেই চলা একটি কোড এডিটর। এই রিপোজিটরিতে এর স্বতন্ত্র
 কোডবেস আছে (Next.js 15 + TypeScript + React 19, অন্য কোনো runtime
-dependency নেই)। বর্তমান সংস্করণ: **3.4**।
+dependency নেই)। বর্তমান সংস্করণ: **3.5**।
+
+**v3.5-এ নতুন:** পেশাদার ডিজাইন — সব emoji আইকন বদলে একই
+স্টাইলের SVG আইকন সেট (activity bar, ফাইলের ধরন অনুযায়ী আইকন, ট্যাব,
+স্ট্যাটাস বার, এক্সটেনশন কার্ড), পরিমার্জিত থিম ও কনট্রাস্ট, শান্ত
+স্ট্যাটাস বার, সব জায়গায় hover/active/focus অবস্থা। Welcome স্ক্রিন
+নতুন করে সাজানো — quick-action কার্ড, সাম্প্রতিক ফাইল, শর্টকাটের
+তালিকা; ইংরেজি মোড পুরোপুরি ইংরেজি, বাংলা মোড বাংলায়, সহকারী
+FIDARAR AI।
 
 **v3.4-এ নতুন:** ভাষার বিশুদ্ধতা — ইংরেজি মোড পুরোপুরি ইংরেজি,
 বাংলা মোড বাংলায়, মিশ্র লেখা নেই। পরের এডিটের পরামর্শ — লেখার সময়

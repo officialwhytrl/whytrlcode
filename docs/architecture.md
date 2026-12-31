@@ -94,6 +94,7 @@ how it looks, that logic belongs in `src/lib`.
 | `i18n.ts`         | English/Bangla UI strings for the main chrome, with language purity: EN strings contain no Bangla script (test-enforced). |
 | `nextEdit.ts`     | Next-edit ghost-text heuristics (v3.4): block/call/import/tag/value completion and repeated numbered patterns. Local only, no model. |
 | `mergeConflicts.ts` | Git merge-conflict marker parsing (incl. diff3) and Accept Current/Incoming/Both resolution (v3.4). |
+| `fileIcons.ts`    | File-type icon mapping (v3.5): path → icon kind + accent color + label, rendered as inline SVG by `src/components/icons.tsx` (the single icon set for the whole chrome). |
 
 `src/data/starter.ts` holds the starter project every new workspace begins
 with (`index.html`, `style.css`, `script.js`, `script.test.js`,

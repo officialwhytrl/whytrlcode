@@ -1,6 +1,7 @@
 "use client";
 
 import { diffLines } from "@/lib/diff";
+import { Icon, LogoMark } from "./icons";
 import { t, type UiLang } from "@/lib/i18n";
 import type { Snapshot, WorkspaceNode } from "@/lib/types";
 
@@ -10,10 +11,10 @@ export function AboutDialog({ lang = "en", onClose }: { lang?: UiLang; onClose: 
     <div className="overlay" onClick={onClose}>
       <div className="dialog" onClick={(e) => e.stopPropagation()}>
         <div className="logo" style={{ marginBottom: ".6rem" }}>
-          <span className="logo-mark">W</span>
+          <LogoMark size={34} />
           <span>
             WHYTRL Code
-            <small>{t(lang, "productTagline")} · v3.4</small>
+            <small>{t(lang, "productTagline")} · v3.5</small>
           </span>
         </div>
         <p>
@@ -23,7 +24,23 @@ export function AboutDialog({ lang = "en", onClose }: { lang?: UiLang; onClose: 
             <>WHYTRL Code is a code editor by <b>WHYTRL</b> (Why Technology And Research Labs) — built to ask <i>why</i> and <i>how</i>, in English and Bangla.</>
           )}
         </p>
-        <h3>{bn ? "v3.4-এ নতুন" : "What's new in v3.4"}</h3>
+        <h3>{bn ? "v3.5-এ নতুন" : "What's new in v3.5"}</h3>
+        <ul style={{ lineHeight: 1.7 }}>
+          {bn ? (
+            <>
+              <li>পেশাদার ডিজাইন — সব emoji আইকন বদলে একই স্টাইলের SVG আইকন সেট: activity bar, ফাইলের ধরন অনুযায়ী আইকন, ট্যাব, স্ট্যাটাস বার, এক্সটেনশন কার্ড</li>
+              <li>নতুন Welcome স্ক্রিন — quick-action কার্ড, সাম্প্রতিক ফাইল আর শর্টকাটের তালিকা, VS Code-এর মতো সাজানো</li>
+              <li>পরিমার্জিত থিম ও কনট্রাস্ট, শান্ত স্ট্যাটাস বার, প্রতিটি জায়গায় hover/active/focus অবস্থা, খালি অবস্থায় সুন্দর বার্তা</li>
+            </>
+          ) : (
+            <>
+              <li>Professional design — every emoji icon replaced by one consistent SVG icon set: activity bar, file-type icons, tabs, status bar, extension cards</li>
+              <li>Redesigned Welcome screen — quick-action cards, recent files and a shortcut list, arranged like VS Code</li>
+              <li>Refined themes and contrast, a calm status bar, hover/active/focus states everywhere, and proper empty states</li>
+            </>
+          )}
+        </ul>
+        <h3>What&apos;s new in v3.4</h3>
         <ul style={{ lineHeight: 1.7 }}>
           {bn ? (
             <>
@@ -49,7 +66,7 @@ export function AboutDialog({ lang = "en", onClose }: { lang?: UiLang; onClose: 
         </ul>
         <h3>What&apos;s new in v3.2</h3>
         <ul style={{ lineHeight: 1.7 }}>
-          <li>Sidebar fixed on phones: a visible ✕ close button, tap-outside backdrop, opening a file auto-closes it, and it starts closed on small screens (your choice is remembered)</li>
+          <li>Sidebar fixed on phones: a visible close button, tap-outside backdrop, opening a file auto-closes it, and it starts closed on small screens (your choice is remembered)</li>
           <li>Drag-resizable sidebar and bottom panel on desktop (double-click the sidebar edge to reset); sizes and open/closed state are remembered</li>
           <li>Mobile polish: header/status bar no longer overflow, file actions work by touch, FIDARAR AI panel never exceeds the screen width</li>
           <li>Shortcut fixes: command palette toggles, editor shortcuts no longer fire behind dialogs, plain-key extension bindings cannot eat typed text</li>
@@ -116,7 +133,7 @@ export function DiffDialog({
           current workspace. <span className="diff-add">+ added</span>,{" "}
           <span className="diff-del">− removed</span> since the snapshot.
         </p>
-        {changed.length === 0 && <p>✓ No differences.</p>}
+        {changed.length === 0 && <p><span className="ok-t"><Icon name="check" size={15} /></span> No differences.</p>}
         {changed.map((path) => (
           <div key={path}>
             <h3 style={{ marginBottom: ".3rem" }}>{path}</h3>

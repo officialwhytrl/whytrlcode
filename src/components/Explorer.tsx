@@ -2,7 +2,8 @@
 
 import { useRef, useState } from "react";
 import { flattenTree } from "@/lib/fileTree";
-import { baseName, extensionOf, type WorkspaceNode } from "@/lib/types";
+import { baseName, type WorkspaceNode } from "@/lib/types";
+import { FileIcon, Icon } from "./icons";
 
 interface Props {
   nodes: WorkspaceNode[];
@@ -16,11 +17,6 @@ interface Props {
   onExportZip: () => void;
   onReset: () => void;
 }
-
-const ICONS: Record<string, string> = {
-  html: "🌐", css: "🎨", js: "🟨", ts: "🔷", py: "🐍", cpp: "⚙️",
-  md: "📝", json: "🧾",
-};
 
 export default function Explorer(props: Props) {
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
@@ -52,10 +48,10 @@ export default function Explorer(props: Props) {
     <>
       <h3>Explorer — Workspace</h3>
       <div className="toolbar">
-        <button className="btn small" onClick={() => { setCreating({ type: "file", parent: "" }); setDraft(""); }}>＋ File</button>
-        <button className="btn small" onClick={() => { setCreating({ type: "folder", parent: "" }); setDraft(""); }}>＋ Folder</button>
-        <button className="btn small" onClick={() => fileInput.current?.click()}>⬆ Upload</button>
-        <button className="btn small" onClick={props.onExportZip}>⬇ ZIP</button>
+        <button className="btn small" onClick={() => { setCreating({ type: "file", parent: "" }); setDraft(""); }}><Icon name="new-file" size={14} /> File</button>
+        <button className="btn small" onClick={() => { setCreating({ type: "folder", parent: "" }); setDraft(""); }}><Icon name="folder" size={14} /> Folder</button>
+        <button className="btn small" onClick={() => fileInput.current?.click()}><Icon name="upload" size={14} /> Upload</button>
+        <button className="btn small" onClick={props.onExportZip}><Icon name="zip" size={14} /> ZIP</button>
         <input
           ref={fileInput}
           type="file"
@@ -111,39 +107,55 @@ export default function Explorer(props: Props) {
                 }
                 title={node.path}
               >
-                <span>
-                  {node.type === "folder"
-                    ? collapsed.has(node.path) ? "📁" : "📂"
-                    : ICONS[extensionOf(node.path)] ?? "📄"}
-                </span>
-                <span>{baseName(node.path)}</span>
+                {node.type === "folder" ? (
+                  <>
+                    <Icon name={collapsed.has(node.path) ? "chevron-right" : "chevron-down"} size={13} />
+                    <FileIcon folder open={!collapsed.has(node.path)} size={16} />
+                  </>
+                ) : (
+                  <>
+                    <span style={{ width: 13, flex: "none" }} />
+                    <FileIcon path={node.path} size={16} />
+                  </>
+                )}
+                <span className="tree-name">{baseName(node.path)}</span>
                 <span className="acts" onClick={(e) => e.stopPropagation()}>
                   {node.type === "folder" && (
                     <span
                       title="New file in folder"
                       onClick={() => { setCreating({ type: "file", parent: node.path }); setDraft(""); }}
-                    >＋</span>
+                    ><Icon name="plus" size={13} /></span>
                   )}
                   {node.type === "file" && (
-                    <span title="Download" onClick={() => props.onDownload(node)}>⬇</span>
+                    <span title="Download" onClick={() => props.onDownload(node)}><Icon name="download" size={13} /></span>
                   )}
                   <span
                     title="Rename"
                     onClick={() => { setRenaming(node.id); setRenameDraft(baseName(node.path)); }}
-                  >✎</span>
+                  ><Icon name="edit" size={13} /></span>
                   <span
+                    className="danger"
                     title="Delete"
                     onClick={() => {
                       if (window.confirm(`Delete ${node.path}${node.type === "folder" ? " and everything inside" : ""}?`)) {
                         props.onDelete(node);
                       }
                     }}
-                  >🗑</span>
+                  ><Icon name="trash" size={13} /></span>
                 </span>
               </button>
             )}
           </div>
         ))}
+        {entries.length === 0 && (
+          <div className="empty-state">
+            <Icon name="folder-open" size={34} />
+            <p>No files yet. Create a file or upload one to get started.</p>
+            <button className="btn small primary" onClick={() => { setCreating({ type: "file", parent: "" }); setDraft(""); }}>
+              <Icon name="new-file" size={14} /> New file
+            </button>
+          </div>
+        )}
         <div className="pad" style={{ marginTop: "1rem" }}>
           <p className="muted">Auto-save: files are kept in this browser (localStorage).</p>
           <button

@@ -1,7 +1,7 @@
 # WHYTRL Code — Roadmap
 
 WHYTRL Code is a product of WHYTRL (Why Technology And Research Labs).
-Version 3.4 is the current web editor described in the
+Version 3.5 is the current web editor described in the
 [README](../README.md). v3.0 added Ask/Plan/Agent assistant modes with
 @file/@codebase context and diff-reviewed multi-file edits, inline edit,
 local source control with GitHub import, a JavaScript debugger,
@@ -18,7 +18,9 @@ sidebar and made panels resizable; v3.3 added Python run in the
 browser, PWA/offline install and a settings sync file; v3.4 added
 language purity (fully English EN mode, Bangla BN mode), a local
 next-edit ghost-text suggestion, a merge-conflict resolver and a
-references panel. This roadmap lists where the
+references panel; v3.5 is a professional design polish (consistent
+SVG icon set, file-type icons, refined themes/contrast, redesigned
+Welcome screen). This roadmap lists where the
 product is planned to go next.
 
 **How to read this document:** everything below is *planned*, not

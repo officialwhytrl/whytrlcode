@@ -9,6 +9,7 @@ import {
 } from "@/lib/keybindings";
 import type { LineComment } from "@/lib/share";
 import { t, type UiLang } from "@/lib/i18n";
+import { Icon } from "./icons";
 import type { Problem } from "@/lib/problems";
 import type { ReferenceGroup } from "@/lib/symbols";
 import { searchWorkspace, type SearchMatch } from "@/lib/search";
@@ -125,11 +126,11 @@ export function ProblemsPanel({
     <>
       <h3>{t(lang, "problems")}</h3>
       <div className="scroll">
-        {problems.length === 0 && <p className="muted pad">✓ No problems detected.</p>}
+        {problems.length === 0 && (<div className="empty-state"><Icon name="check" size={30} /><p>No problems detected.</p></div>)}
         {problems.map((p, i) => (
           <button key={i} className="result-row" onClick={() => onOpen(p)}>
             <span className={p.severity === "error" ? "err" : p.severity === "warning" ? "warn-t" : "muted"}>
-              {p.severity === "error" ? "✖" : p.severity === "warning" ? "⚠" : "ℹ"}
+              <span className="problem-sev"><Icon name={p.severity === "error" ? "error" : p.severity === "warning" ? "warning" : "info"} size={14} /></span>
             </span>{" "}
             {p.path}:{p.line}
             <code>{p.message}</code>
@@ -156,7 +157,7 @@ export function HistoryPanel({ lang = "en", snapshots, onSnapshot, onRestore, on
     <>
       <h3>{t(lang, "versionHistory")}</h3>
       <div className="toolbar">
-        <button className="btn small primary" onClick={onSnapshot}>＋ {t(lang, "snapshotNow")}</button>
+        <button className="btn small primary" onClick={onSnapshot}><Icon name="snapshot" size={14} /> {t(lang, "snapshotNow")}</button>
       </div>
       <div className="scroll">
         {snapshots.length === 0 && (
@@ -289,12 +290,12 @@ export function SettingsPanel({
             <div className="row" style={{ gap: ".4rem", flexWrap: "wrap" }}>
               {onExportSettings && (
                 <button className="btn small" onClick={onExportSettings}>
-                  ⬇ {t(lang, "exportSettings")}
+                  <Icon name="download" size={14} /> {t(lang, "exportSettings")}
                 </button>
               )}
               {onImportSettings && (
                 <button className="btn small" onClick={onImportSettings}>
-                  ⬆ {t(lang, "importSettings")}
+                  <Icon name="upload" size={14} /> {t(lang, "importSettings")}
                 </button>
               )}
             </div>
@@ -400,7 +401,7 @@ export function CommentsPanel({
         {sorted.map((c) => (
           <div key={c.id} className="pad" style={{ borderBottom: "1px solid var(--border)", opacity: c.resolved ? 0.55 : 1 }}>
             <button className="result-row" onClick={() => onOpen(c.path, c.line)}>
-              💬 {c.path}:{c.line}
+              <Icon name="comments" size={13} /> {c.path}:{c.line}
               <code>{c.text}</code>
             </button>
             <div className="row">

@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { Icon } from "./icons";
 import { diffLines } from "@/lib/diff";
 import { importGitHubRepo } from "@/lib/githubImport";
 import {
@@ -290,7 +291,7 @@ export default function SourcePanel(props: SourcePanelProps) {
                   style={{ width: "100%", textAlign: "left" }}
                   onClick={() => setExpandedCommit(expanded ? null : commit.id)}
                 >
-                  {expanded ? "▾" : "▸"} {commit.message || "(no message)"}
+                  <Icon name={expanded ? "chevron-down" : "chevron-right"} size={13} /> {commit.message || "(no message)"}
                   <span className="muted">
                     {" — "}
                     {new Date(commit.createdAt).toLocaleString()} · {paths.length} file

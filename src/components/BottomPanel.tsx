@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { executeCommand, type TerminalAction } from "@/lib/terminal";
 import type { Problem } from "@/lib/problems";
 import type { WorkspaceNode } from "@/lib/types";
+import { Icon, type IconName } from "./icons";
 
 export type BottomTab = "terminal" | "output" | "problems";
 
@@ -83,11 +84,12 @@ export default function BottomPanel(props: Props) {
       <div className="bottom-tabs">
         {(["terminal", "output", "problems"] as BottomTab[]).map((t) => (
           <button key={t} className={props.tab === t ? "active" : ""} onClick={() => props.onTabChange(t)}>
+            <Icon name={t === "terminal" ? "terminal" : t === "output" ? "output" : "problems"} size={14} />
             {t}{t === "problems" && props.problems.length > 0 ? ` (${props.problems.length})` : ""}
           </button>
         ))}
         <span style={{ flex: 1 }} />
-        <button onClick={props.onClose} aria-label="Close panel">✕</button>
+        <button className="panel-close" onClick={props.onClose} aria-label="Close panel"><Icon name="close" size={15} /></button>
       </div>
 
       {props.tab === "terminal" && (
@@ -121,9 +123,11 @@ export default function BottomPanel(props: Props) {
 
       {props.tab === "output" && (
         <div className="output-out" ref={outRef}>
-          {props.output.length === 0 && !props.outputError
-            ? "Output will appear here. Open a JavaScript file and press Run."
-            : props.output.join("\n")}
+          {props.output.length === 0 && !props.outputError ? (
+            <span className="muted">Output will appear here. Open a JavaScript or Python file and press Run.</span>
+          ) : (
+            props.output.join("\n")
+          )}
           {props.outputError && <div className="err">{props.outputError}</div>}
         </div>
       )}
@@ -131,16 +135,16 @@ export default function BottomPanel(props: Props) {
       {props.tab === "problems" && (
         <div className="output-out" ref={outRef} style={{ fontFamily: "inherit" }}>
           {props.problems.length === 0
-            ? "✓ No problems detected in the workspace."
+            ? "No problems detected in the workspace."
             : props.problems.map((p, i) => (
                 <button
                   key={i}
                   className="result-row"
                   onClick={() => props.onOpenProblem(p)}
                 >
-                  <span className={p.severity === "error" ? "err" : p.severity === "warning" ? "warn-t" : "muted"}>
-                    {p.severity === "error" ? "✖" : p.severity === "warning" ? "⚠" : "ℹ"}
-                  </span>{" "}
+                  <span className={`problem-sev ${p.severity === "error" ? "err" : p.severity === "warning" ? "warn-t" : "muted"}`}>
+                    <Icon name={(p.severity === "error" ? "error" : p.severity === "warning" ? "warning" : "info") as IconName} size={14} />
+                  </span>
                   {p.path}:{p.line} — {p.message} <span className="muted">({p.source})</span>
                 </button>
               ))}

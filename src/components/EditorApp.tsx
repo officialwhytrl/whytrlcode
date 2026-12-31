@@ -107,6 +107,7 @@ import {
 } from "@/lib/types";
 import { workspaceZip } from "@/lib/zip";
 import AssistantPanel, { InlineEditDialog } from "./AssistantPanel";
+import { FileIcon, Icon, LogoMark, type IconName } from "./icons";
 import BottomPanel, { type BottomTab } from "./BottomPanel";
 import CodeEditor from "./CodeEditor";
 import CommandPalette, { type PaletteCommand } from "./CommandPalette";
@@ -134,21 +135,21 @@ type SidebarView =
   | "assistant" | "debug" | "tests" | "tasks" | "extensions" | "comments" | "settings" | "references"
   | `extview:${string}`;
 
-const ACTIVITY: { id: SidebarView; icon: string; labelKey: string }[] = [
-  { id: "explorer", icon: "🗂", labelKey: "explorer" },
-  { id: "search", icon: "🔍", labelKey: "search" },
-  { id: "source", icon: "⑂", labelKey: "sourceControl" },
-  { id: "outline", icon: "☰", labelKey: "outline" },
-  { id: "references", icon: "⌖", labelKey: "references" },
-  { id: "problems", icon: "⚠", labelKey: "problems" },
-  { id: "history", icon: "🕘", labelKey: "history" },
-  { id: "assistant", icon: "✨", labelKey: "assistant" },
-  { id: "debug", icon: "🐞", labelKey: "debug" },
-  { id: "tests", icon: "🧪", labelKey: "tests" },
-  { id: "tasks", icon: "▶", labelKey: "tasks" },
-  { id: "extensions", icon: "🧩", labelKey: "extensions" },
-  { id: "comments", icon: "💬", labelKey: "comments" },
-  { id: "settings", icon: "⚙", labelKey: "settings" },
+const ACTIVITY: { id: SidebarView; icon: IconName; labelKey: string }[] = [
+  { id: "explorer", icon: "files", labelKey: "explorer" },
+  { id: "search", icon: "search", labelKey: "search" },
+  { id: "source", icon: "source", labelKey: "sourceControl" },
+  { id: "outline", icon: "outline", labelKey: "outline" },
+  { id: "references", icon: "references", labelKey: "references" },
+  { id: "problems", icon: "problems", labelKey: "problems" },
+  { id: "history", icon: "history", labelKey: "history" },
+  { id: "assistant", icon: "sparkle", labelKey: "assistant" },
+  { id: "debug", icon: "debug", labelKey: "debug" },
+  { id: "tests", icon: "tests", labelKey: "tests" },
+  { id: "tasks", icon: "tasks", labelKey: "tasks" },
+  { id: "extensions", icon: "extensions", labelKey: "extensions" },
+  { id: "comments", icon: "comments", labelKey: "comments" },
+  { id: "settings", icon: "settings", labelKey: "settings" },
 ];
 
 export default function EditorApp() {
@@ -496,7 +497,7 @@ export default function EditorApp() {
           extLog(extIdValue, String(args.message ?? ""));
           return null;
         case "window.showErrorMessage":
-          flash(`⚠ ${String(args.message ?? "")}`);
+          flash(String(args.message ?? ""));
           extLog(extIdValue, `ERROR: ${String(args.message ?? "")}`);
           return null;
         case "window.showInputBox":
@@ -1126,7 +1127,7 @@ export default function EditorApp() {
       } else if (["cpp", "cc", "cxx"].includes(extensionOf(node.path))) {
         setOutput([
           `${node.path}: C++ is edit-only in the browser for now.`,
-          "Download the file (⬇ in Explorer) and compile it locally:",
+          "Download the file (Download action in Explorer) and compile it locally:",
           `  g++ ${baseName(node.path)} -o main && ./main`,
         ]);
         setOutputError(undefined);
@@ -1310,11 +1311,11 @@ export default function EditorApp() {
     let pass = 0;
     let fail = 0;
     for (const f of results) {
-      lines.push(`🧪 ${f.path}`);
-      if (f.error) lines.push(`  ✖ ${f.error}`);
+      lines.push(`Test: ${f.path}`);
+      if (f.error) lines.push(`  FAIL ${f.error}`);
       for (const r of f.results) {
         if (r.pass) pass += 1; else fail += 1;
-        lines.push(`  ${r.pass ? "✓" : "✖"} ${r.name}${r.error ? ` — ${r.error}` : ""}`);
+        lines.push(`  ${r.pass ? "PASS" : "FAIL"} ${r.name}${r.error ? ` — ${r.error}` : ""}`);
       }
       lines.push(...f.output.map((l) => `  ${l}`));
     }
@@ -1563,7 +1564,7 @@ export default function EditorApp() {
       {!zen && (
         <header className="header">
           <div className="logo">
-            <span className="logo-mark">W</span>
+            <LogoMark size={30} />
             <span>
               WHYTRL Code
               <small>{t(lang, "productTagline")}</small>
@@ -1574,14 +1575,15 @@ export default function EditorApp() {
             disabled={!activeNode || pythonRunning}
             onClick={() => activeNode && runNode(activeNode)}
           >
-            {pythonRunning ? "⏳ Python…" : `▶ ${t(lang, "run")}`}
+            {pythonRunning ? (<><Icon name="spinner" size={15} className="spinner-icon" /> Python…</>) : (<><Icon name="play" size={15} /> {t(lang, "run")}</>)}
           </button>
           {installPrompt && (
             <button className="btn" onClick={() => void handleInstallApp()}>
-              ⬇ {t(lang, "installApp")}
+              <Icon name="install" size={15} /> {t(lang, "installApp")}
             </button>
           )}
           <button className="btn" onClick={() => setPreviewOpen((v) => !v)}>
+            <Icon name={previewOpen ? "eye-off" : "eye"} size={15} />
             {previewOpen ? t(lang, "hidePreview") : t(lang, "preview")}
           </button>
           {richApplicable && (
@@ -1590,13 +1592,13 @@ export default function EditorApp() {
             </button>
           )}
           <button className="btn hide-mobile" onClick={() => setPaletteOpen(true)}>
-            ⌘ {t(lang, "commands")} <span className="kbd">{keybindings.palette}</span>
+            <Icon name="command" size={15} /> {t(lang, "commands")} <span className="kbd">{keybindings.palette}</span>
           </button>
           <button className="btn hide-mobile" onClick={handleShare}>
-            🔗 {t(lang, "share")}
+            <Icon name="share" size={15} /> {t(lang, "share")}
           </button>
           <span className="spacer" />
-          {notice && <span className="muted" role="status">{notice}</span>}
+          {notice && <span className="notice" role="status">{notice}</span>}
           <select
             className="btn"
             aria-label="Theme"
@@ -1607,8 +1609,8 @@ export default function EditorApp() {
               <option key={th.id} value={th.id}>{th.name}</option>
             ))}
           </select>
-          <button className="btn" onClick={() => setZen(true)}>{t(lang, "zen")}</button>
-          <button className="btn" onClick={() => setAboutOpen(true)}>{t(lang, "about")}</button>
+          <button className="btn hide-mobile" onClick={() => setZen(true)}><Icon name="zen" size={15} /> {t(lang, "zen")}</button>
+          <button className="btn ghost" onClick={() => setAboutOpen(true)}>{t(lang, "about")}</button>
           <input
             ref={settingsInputRef}
             type="file"
@@ -1649,7 +1651,7 @@ export default function EditorApp() {
                   else showView(a.id);
                 }}
               >
-                {a.icon}
+                <Icon name={a.icon} size={21} />
                 {a.id === "problems" && errorCount > 0 && <span className="badge">{errorCount}</span>}
                 {a.id === "source" && changes.length > 0 && <span className="badge">{changes.length}</span>}
               </button>
@@ -1672,7 +1674,7 @@ export default function EditorApp() {
                     }
                   }}
                 >
-                  {v.icon ?? "🧩"}
+                  <Icon name="extensions" size={21} />
                 </button>
               );
             })}
@@ -1707,7 +1709,7 @@ export default function EditorApp() {
               title={`${t(lang, "closePanel")} (${keybindings.sidebar})`}
               onClick={() => setSidebarOpen(false)}
             >
-              ✕
+              <Icon name="close" size={15} />
             </button>
             <div
               className="sidebar-resizer"
@@ -1915,13 +1917,15 @@ export default function EditorApp() {
                 onClick={() => setActiveId(n.id)}
                 title={n.path}
               >
-                {baseName(n.path)}
+                <FileIcon path={n.path} size={15} />
+                <span className="tab-name">{baseName(n.path)}</span>
                 <span
                   className="x"
+                  role="button"
                   aria-label={`Close ${n.path}`}
                   onClick={(e) => { e.stopPropagation(); closeTab(n.id); }}
                 >
-                  ✕
+                  <Icon name="close" size={13} />
                 </span>
               </button>
             ))}
@@ -1938,12 +1942,12 @@ export default function EditorApp() {
               ))}
               {cursorSymbol && <span>› ƒ {cursorSymbol}</span>}
               <span style={{ flex: 1 }} />
-              <button className="btn small" onClick={formatActive} title={`Format document (${keybindings.format})`}>
-                {t(lang, "format")}
+              <button className="btn small ghost" onClick={formatActive} title={`Format document (${keybindings.format})`}>
+                <Icon name="format" size={14} /> {t(lang, "format")}
               </button>
-              <button className="btn small hide-mobile" onClick={renameSymbolAtCursor}>{t(lang, "renameSymbol")}</button>
-              <button className="btn small hide-mobile" onClick={goToDefinition}>{t(lang, "definition")}</button>
-              <button className="btn small hide-mobile" onClick={showReferences}>{t(lang, "references")}</button>
+              <button className="btn small ghost hide-mobile" onClick={renameSymbolAtCursor}><Icon name="rename" size={14} /> {t(lang, "renameSymbol")}</button>
+              <button className="btn small ghost hide-mobile" onClick={goToDefinition}><Icon name="definition" size={14} /> {t(lang, "definition")}</button>
+              <button className="btn small ghost hide-mobile" onClick={showReferences}><Icon name="references" size={14} /> {t(lang, "references")}</button>
               {(contributions.menus["editor/title"] ?? []).map((item) => {
                 const cmd = contributions.commands.find((c) => c.command === item.command);
                 return (
@@ -1957,8 +1961,8 @@ export default function EditorApp() {
                   </button>
                 );
               })}
-              <button className="btn small" onClick={() => showView("comments")}>
-                💬 {commentsForFile(comments, activeNode.path).filter((c) => !c.resolved).length}
+              <button className="btn small ghost" onClick={() => showView("comments")} aria-label={t(lang, "comments")}>
+                <Icon name="comments" size={14} /> {commentsForFile(comments, activeNode.path).filter((c) => !c.resolved).length}
               </button>
             </div>
           )}
@@ -1966,7 +1970,7 @@ export default function EditorApp() {
           {activeNode && activeConflicts.length > 0 && (
             <div className="conflict-bar" role="alert">
               <span className="conflict-label">
-                ⚠ {activeConflicts.length} {t(lang, "mergeConflicts")}
+                <Icon name="warning" size={15} /> {activeConflicts.length} {t(lang, "mergeConflicts")}
               </span>
               {activeConflicts.map((c) => (
                 <span key={c.index} className="row" style={{ gap: ".3rem", flexWrap: "wrap" }}>
@@ -2020,17 +2024,104 @@ export default function EditorApp() {
               )
             ) : (
               <div className="welcome">
-                <div className="card">
-                  <div className="logo-mark" style={{ width: 56, height: 56, fontSize: 28, margin: "0 auto" }}>W</div>
-                  <h1>WHYTRL Code</h1>
-                  <p className="muted">
-                    {t(lang, "welcomeText")}{" "}
-                    <span className="kbd">{keybindings.palette}</span> {t(lang, "welcomeText2")}{" "}
-                    <span className="kbd">{keybindings.inlineEdit}</span> {t(lang, "welcomeText3")}
-                  </p>
-                  <button className="btn primary" onClick={() => openPath("index.html")}>
-                    {t(lang, "openStarter")}
-                  </button>
+                <div className="welcome-inner">
+                  <div className="welcome-head">
+                    <LogoMark size={62} />
+                    <div>
+                      <h1>WHYTRL Code</h1>
+                      <p className="welcome-tagline">{t(lang, "welcomeText")}</p>
+                    </div>
+                  </div>
+                  <div className="welcome-cols">
+                    <div>
+                      <h2>{t(lang, "start")}</h2>
+                      <div className="welcome-actions">
+                        <button className="welcome-action" onClick={() => {
+                          let name = "untitled.js";
+                          let i = 1;
+                          while (findNode(nodes, name)) { i += 1; name = `untitled-${i}.js`; }
+                          handleCreate(name, "file");
+                        }}>
+                          <span className="wa-icon"><Icon name="new-file" size={20} /></span>
+                          <span className="wa-text">
+                            <span className="wa-title">{t(lang, "newFile")}</span>
+                            <span className="wa-sub">{t(lang, "newFileSub")}</span>
+                          </span>
+                        </button>
+                        <label className="welcome-action" style={{ cursor: "pointer" }}>
+                          <span className="wa-icon"><Icon name="upload" size={20} /></span>
+                          <span className="wa-text">
+                            <span className="wa-title">{t(lang, "uploadFiles")}</span>
+                            <span className="wa-sub">{t(lang, "uploadFilesSub")}</span>
+                          </span>
+                          <input
+                            type="file"
+                            multiple
+                            hidden
+                            aria-label={t(lang, "uploadFiles")}
+                            onChange={(e) => {
+                              if (e.target.files?.length) void handleUpload(e.target.files);
+                              e.target.value = "";
+                            }}
+                          />
+                        </label>
+                        <button className="welcome-action" onClick={() => showView("assistant")}>
+                          <span className="wa-icon"><Icon name="sparkle" size={20} /></span>
+                          <span className="wa-text">
+                            <span className="wa-title">{t(lang, "askAssistant")}</span>
+                            <span className="wa-sub">{t(lang, "askAssistantSub")}</span>
+                          </span>
+                          <span className="wa-kbd kbd">{keybindings.inlineEdit}</span>
+                        </button>
+                        <button className="welcome-action" onClick={() => showView("extensions")}>
+                          <span className="wa-icon"><Icon name="extensions" size={20} /></span>
+                          <span className="wa-text">
+                            <span className="wa-title">{t(lang, "browseExtensions")}</span>
+                            <span className="wa-sub">{t(lang, "browseExtensionsSub")}</span>
+                          </span>
+                          <span className="wa-kbd kbd">{keybindings.extensions}</span>
+                        </button>
+                        <button className="welcome-action" onClick={() => showView("settings")}>
+                          <span className="wa-icon"><Icon name="settings" size={20} /></span>
+                          <span className="wa-text">
+                            <span className="wa-title">{t(lang, "openSettings")}</span>
+                            <span className="wa-sub">{t(lang, "openSettingsSub")}</span>
+                          </span>
+                        </button>
+                        <button className="welcome-action" onClick={() => openPath("index.html")}>
+                          <span className="wa-icon"><Icon name="play" size={20} /></span>
+                          <span className="wa-text">
+                            <span className="wa-title">{t(lang, "openStarter")}</span>
+                            <span className="wa-sub">index.html</span>
+                          </span>
+                        </button>
+                      </div>
+                    </div>
+                    <div>
+                      <h2>{t(lang, "recent")}</h2>
+                      <div className="welcome-recent">
+                        {nodes.filter((n) => n.type === "file").slice(0, 6).map((n) => (
+                          <button key={n.id} onClick={() => openNode(n)}>
+                            <FileIcon path={n.path} size={16} />
+                            <span>{baseName(n.path)}</span>
+                            <span className="wr-path">{n.path}</span>
+                          </button>
+                        ))}
+                        {nodes.every((n) => n.type !== "file") && (
+                          <p className="muted">{t(lang, "noRecent")}</p>
+                        )}
+                      </div>
+                      <div className="welcome-shortcuts">
+                        <h2>{t(lang, "shortcuts")}</h2>
+                        <div className="ws-row">{t(lang, "commandPalette")}<span className="kbd">{keybindings.palette}</span></div>
+                        <div className="ws-row">{t(lang, "inlineEdit")}<span className="kbd">{keybindings.inlineEdit}</span></div>
+                        <div className="ws-row">{t(lang, "toggleSidebar")}<span className="kbd">{keybindings.sidebar}</span></div>
+                        <div className="ws-row">{t(lang, "terminal")}<span className="kbd">{keybindings.terminal}</span></div>
+                        <div className="ws-row">{t(lang, "extensions")}<span className="kbd">{keybindings.extensions}</span></div>
+                      </div>
+                    </div>
+                  </div>
+                  <p className="welcome-foot">{t(lang, "welcomeFoot")}</p>
                 </div>
               </div>
             )}
@@ -2040,7 +2131,7 @@ export default function EditorApp() {
                 <div className="pane-head">
                   <span>Preview{previewNode ? ` — ${previewNode.path}` : ""}</span>
                   <span style={{ flex: 1 }} />
-                  <button className="btn small" onClick={() => setPreviewOpen(false)}>✕</button>
+                  <button className="btn small ghost" onClick={() => setPreviewOpen(false)} aria-label={t(lang, "close")}><Icon name="close" size={14} /></button>
                 </div>
                 {previewNode ? (
                   <iframe title="Preview" sandbox="allow-scripts" srcDoc={previewHtml} />
@@ -2073,12 +2164,13 @@ export default function EditorApp() {
 
       {!zen && (
         <footer className="statusbar">
-          <span>WHYTRL Code v3.4</span>
+          <span className="status-brand"><LogoMark size={16} /> WHYTRL Code v3.5</span>
           <button onClick={() => showView("source")} title="Local source control">
-            ⑂ {changes.length} {t(lang, changes.length === 1 ? "change" : "changes")}
+            <Icon name="branch" size={14} /> {changes.length} {t(lang, changes.length === 1 ? "change" : "changes")}
           </button>
-          <button onClick={() => { setBottomOpen(true); setBottomTab("problems"); }}>
-            ✖ {errorCount} ⚠ {problems.filter((p) => p.severity === "warning").length}
+          <button onClick={() => { setBottomOpen(true); setBottomTab("problems"); }} aria-label={t(lang, "problems")}>
+            <span className={errorCount > 0 ? "status-err" : "status-ok"}><Icon name="error" size={14} /> {errorCount}</span>
+            <span className={problems.some((p) => p.severity === "warning") ? "status-warn" : undefined}><Icon name="warning" size={14} /> {problems.filter((p) => p.severity === "warning").length}</span>
           </button>
           <span className="hide-mobile">{t(lang, "autoSaveOn")}</span>
           {extStatusItems.map((item) => (

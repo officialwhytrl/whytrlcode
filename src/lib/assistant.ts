@@ -24,7 +24,7 @@ export interface AssistantResult {
 const T = {
   bn: {
     localNote:
-      "ℹ️ Local mode: কোনো AI provider key সেট করা নেই, তাই এটি WHYTRL Code-এর built-in বিশ্লেষণ — আসল AI উত্তর নয়। .env.local-এ FIDARAR_AI_API_KEY দিলে আসল AI চালু হবে।",
+      "Local mode: কোনো AI provider key সেট করা নেই, তাই এটি WHYTRL Code-এর built-in বিশ্লেষণ — আসল AI উত্তর নয়। .env.local-এ FIDARAR_AI_API_KEY দিলে আসল AI চালু হবে।",
     explainHead: (lang: string, lines: number) =>
       `এটি একটি ${lang} ফাইল, মোট ${lines} লাইন।`,
     symbols: "ভেতরে যা যা আছে:",
@@ -38,7 +38,7 @@ const T = {
   },
   en: {
     localNote:
-      "ℹ️ Local mode: no AI provider key is configured, so this is WHYTRL Code's built-in analysis — not a real AI answer. Set FIDARAR_AI_API_KEY in .env.local to enable real AI.",
+      "Local mode: no AI provider key is configured, so this is WHYTRL Code's built-in analysis — not a real AI answer. Set FIDARAR_AI_API_KEY in .env.local to enable real AI.",
     explainHead: (lang: string, lines: number) =>
       `This is a ${lang} file with ${lines} lines.`,
     symbols: "It contains:",

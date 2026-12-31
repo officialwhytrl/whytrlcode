@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
+import { Icon } from "./icons";
 import { completionsFor, expandSnippet, type Completion, type ContributedSnippet } from "@/lib/completions";
 import { highlightCode } from "@/lib/highlight";
 import { t, type UiLang } from "@/lib/i18n";
@@ -467,7 +468,7 @@ export default function CodeEditor({
             const isFolded = folded.has(origLine);
             return (
               <div key={i} className={`gutter-row${debugLine === origLine ? " debug-line" : ""}`} style={{ lineHeight: 1.55 }}>
-                {commentLines?.has(origLine) && <span className="cmt" title="Has comments">💬</span>}
+                {commentLines?.has(origLine) && <span className="cmt" title="Has comments"><Icon name="comments" size={11} /></span>}
                 {isJs && onToggleBreakpoint && (
                   <button
                     className={`bp${breakpoints?.has(origLine) ? " on" : ""}`}
@@ -488,7 +489,7 @@ export default function CodeEditor({
                       return next;
                     })}
                   >
-                    {isFolded ? "▸" : "▾"}
+                    <Icon name={isFolded ? "chevron-right" : "chevron-down"} size={12} />
                   </button>
                 ) : (
                   <span className="fold" />
@@ -527,7 +528,7 @@ export default function CodeEditor({
         />
         {ghost && (
           <div className="ghost-hint" role="status">
-            ✨ {t(lang, ghost.reasonKey)} · {t(lang, "nextEditHint")}
+            <Icon name="sparkle" size={13} /> {t(lang, ghost.reasonKey)} · {t(lang, "nextEditHint")}
           </div>
         )}
         {extraSelections.length > 0 && (

@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { Icon } from "./icons";
 import {
   discoverTestFiles,
   runTestFile,
@@ -120,12 +121,12 @@ export default function TestsPanel({ nodes, onOpenFile }: TestsPanelProps) {
                   </button>
                   {result && (
                     <span style={{ fontSize: ".82rem" }}>
-                      <span className="ok-t">{passed} ✓</span>{" "}
-                      <span className={failed > 0 ? "err" : "muted"}>{failed} ✗</span>
+                      <span className="ok-t">{passed} <Icon name="check" size={13} /></span>{" "}
+                      <span className={failed > 0 ? "err" : "muted"}>{failed} <Icon name="close" size={12} /></span>
                     </span>
                   )}
                   <button className="btn small" onClick={() => runOne(file)}>
-                    Run
+                    <Icon name="play" size={13} /> Run
                   </button>
                 </div>
 
@@ -138,7 +139,7 @@ export default function TestsPanel({ nodes, onOpenFile }: TestsPanelProps) {
                     )}
                     {result.results.map((r, i) => (
                       <div key={i} className="result-row" style={{ fontSize: ".86rem" }}>
-                        <span className={r.pass ? "ok-t" : "err"}>{r.pass ? "✓" : "✗"}</span>{" "}
+                        <span className={r.pass ? "ok-t" : "err"}><Icon name={r.pass ? "check" : "close"} size={13} /></span>{" "}
                         {r.name}
                         <span className="muted"> ({r.durationMs.toFixed(1)} ms)</span>
                         {!r.pass && r.error && (
