@@ -10,9 +10,32 @@ No installation is required to use the editor itself; this repository holds
 its standalone codebase (Next.js 15 + TypeScript + React 19, with no other
 runtime dependencies).
 
-Current version: **3.2**
+Current version: **3.3**
 
 **Live:** https://whytrl-code.vercel.app — open it in your browser, no install needed.
+
+## What's new in v3.3
+
+- **Python runs in the browser** — press **Run** on a `.py` file (or
+  `python src/main.py` in the terminal). Real CPython via
+  [Pyodide](https://pyodide.org) (WebAssembly, pinned CDN build) in a
+  Web Worker: `print` and tracebacks land in the Output panel, a
+  runaway loop times out after 30s without freezing the editor, and
+  the first run downloads the runtime once (several MB, needs internet
+  that once; later runs reuse it). Standard library only — no pip
+  packages yet, and `input()` is not supported (it raises a clear
+  error instead of hanging). C++ remains edit-only.
+- **Installable + offline (PWA)** — when the browser offers it, an
+  **Install app** button appears in the header; after the first visit
+  the editor shell opens offline (your files already live in browser
+  storage). Navigations are network-first, so updates arrive
+  immediately when online; FIDARAR AI API responses are never cached.
+- **Settings sync file** — export your theme, editor settings,
+  keyboard shortcuts, layout and installed/enabled extension list to
+  `whytrl-code-settings.json` (Settings panel or command palette) and
+  import it on another device. The file is whitelist-built: it never
+  contains workspace files, secrets or API keys, and import validates
+  every field and reports what was applied/skipped.
 
 ## What's new in v3.2
 
@@ -81,6 +104,8 @@ Current version: **3.2**
 ### Run, debug, and test
 
 - Run JavaScript in-page, with output in the Output panel
+- Run Python in-browser via Pyodide (worker-isolated, 30s timeout,
+  standard library only; first run downloads the runtime once)
 - **JavaScript debugger:** click the gutter to set breakpoints, run with
   pause/step/continue, inspect variables, evaluate watch expressions, and
   see an approximate call stack. Honest scope: plain scripts and functions
@@ -104,7 +129,8 @@ An integrated terminal with workspace commands:
 ls [folder]      list files
 cat <file>       print a file
 open <file>      open a file in the editor
-run <file>       run a JavaScript file (Output panel)
+run <file>       run a JavaScript or Python file (Output panel)
+python <file>    run a Python file (Pyodide, in-browser)
 touch <file>     create an empty file
 mkdir <folder>   create a folder
 theme <name>     switch theme
@@ -227,10 +253,10 @@ and fill in only what you need. Never commit real keys.
 
 ## Deployment
 
-WHYTRL Code is a standard Next.js app and is ready to deploy on Vercel (or
-any host that runs Next.js): import the repository, set the environment
-variables above if you want AI mode, and deploy. It is **not yet deployed**
-to a public URL — there is no public link at this time.
+WHYTRL Code is a standard Next.js app, deployed on Vercel at
+<https://whytrl-code.vercel.app> (import the repository, set the
+environment variables above if you want AI mode, and deploy — any host
+that runs Next.js works).
 
 ## Project structure
 
@@ -257,13 +283,16 @@ is planned next.
 
 ## Honest limitations
 
-- **Python and C++ are edit-only in the browser.** You can write and save
-  them, but to run them, download the file and run it on your own machine.
-  JavaScript runs in-page.
+- **Python runs in the browser; C++ is edit-only.** Python uses Pyodide
+  (standard library only, no pip, no `input()` yet; the first run
+  downloads several MB from a CDN and needs internet that once). C++
+  files can be written and saved, but to run them, download the file and
+  compile it on your own machine. JavaScript runs in-page.
 - **Files live in your browser.** Work (including local commits, comments,
   and settings) is saved in localStorage on one device. There is no
   account or cloud sync yet, so clearing browser data removes your
-  workspace — export a ZIP to keep a copy.
+  workspace — export a ZIP to keep a copy, and use the settings sync
+  file to carry settings between devices.
 - **Source control is local.** Commits live in browser storage; they are
   not Git commits and nothing is pushed to GitHub. Import from GitHub is
   public-repositories-only, unauthenticated, and rate-limited.
@@ -306,7 +335,16 @@ Email: [officialwhytrl@gmail.com](mailto:officialwhytrl@gmail.com)
 **WHYTRL Code** হলো WHYTRL (Why Technology And Research Labs)-এর একটি
 প্রোডাক্ট — ব্রাউজারেই চলা একটি কোড এডিটর। এই রিপোজিটরিতে এর স্বতন্ত্র
 কোডবেস আছে (Next.js 15 + TypeScript + React 19, অন্য কোনো runtime
-dependency নেই)। বর্তমান সংস্করণ: **3.2**।
+dependency নেই)। বর্তমান সংস্করণ: **3.3**।
+
+**v3.3-এ নতুন:** Python এখন ব্রাউজারেই চলে — `.py` ফাইলে **Run**
+চাপলেই Pyodide (WebAssembly) দিয়ে আসল CPython চলবে, Output প্যানেলে
+ফলাফল ও traceback দেখা যাবে; প্রথমবার runtime একবার ডাউনলোড হবে
+(internet লাগবে সেই একবার), শুধু standard library, `input()` এখনো
+নেই, অসীম loop ৩০ সেকেন্ডে নিজে থেকে থামবে। অ্যাপটি এখন install করা
+যায় (PWA) আর প্রথমবারের পর offline-এও খোলে। Settings sync file দিয়ে
+থিম/সেটিংস/শর্টকাট/লেআউট/এক্সটেনশনের তালিকা JSON ফাইলে অন্য
+ডিভাইসে নেওয়া যায় — ফাইল বা গোপন তথ্য এতে থাকে না।
 
 **v3.2-এ নতুন:** ফোনে সাইডবার ঠিক করা হয়েছে — ✕ বাটন, বাইরে ট্যাপ করলে
 বন্ধ, ফাইল খুললে নিজে থেকে সরে যায়, ছোট স্ক্রিনে শুরুতে বন্ধ থাকে।
@@ -329,7 +367,7 @@ dependency নেই)। বর্তমান সংস্করণ: **3.2**।
 - Outline ভিউ, Problems প্যানেল, split live preview
 - ইন্টিগ্রেটেড টার্মিনাল (`ls`, `cat`, `open`, `run`, `touch`, `mkdir`,
   `theme`, `export`, `help`, `clear`)
-- JavaScript চালিয়ে Output প্যানেলে ফলাফল; linked CSS/JS সহ HTML/Markdown
+- JavaScript ও Python চালিয়ে Output প্যানেলে ফলাফল; linked CSS/JS সহ HTML/Markdown
   প্রিভিউ
 - ভার্সন হিস্ট্রি (snapshot, restore, diff), পুরো ওয়ার্কস্পেস ZIP এক্সপোর্ট,
   ব্রাউজার localStorage-এ অটো-সেভ
@@ -385,8 +423,10 @@ npm run dev
 
 ### সীমাবদ্ধতা (সৎভাবে)
 
-- Python ও C++ ব্রাউজারে শুধু লেখা যায়; চালাতে ফাইল ডাউনলোড করে নিজের
-  কম্পিউটারে চালাতে হবে। JavaScript পেজের ভেতরেই চলে।
+- Python ব্রাউজারেই চলে (Pyodide; শুধু standard library, pip নেই,
+  `input()` এখনো নেই; প্রথমবার কয়েক MB ডাউনলোড হবে)। C++ শুধু লেখা
+  যায়; চালাতে ফাইল ডাউনলোড করে নিজের কম্পিউটারে compile করতে হবে।
+  JavaScript পেজের ভেতরেই চলে।
 - ফাইল থাকে আপনার ব্রাউজারের localStorage-এ, একটি ডিভাইসে। এখনো কোনো
   অ্যাকাউন্ট বা cloud sync নেই — কপি রাখতে ZIP এক্সপোর্ট করুন।
 - টার্মিনাল শুধু ওয়ার্কস্পেসের কমান্ড বোঝে; এটি সিস্টেম শেল নয়।
@@ -394,8 +434,8 @@ npm run dev
   collaboration link/file দিয়ে — real-time multiplayer নয়।
 - Debugger/test runner সৎ সীমার মধ্যে: sync test শুধু, call stack
   আনুমানিক, কিছু callback/method breakpoint নাও থামতে পারে।
-- অ্যাপটি Vercel-এ deploy করার জন্য প্রস্তুত, তবে এখনো কোথাও public
-  ভাবে deploy করা হয়নি — কোনো public link নেই।
+- অ্যাপটি Vercel-এ live আছে: <https://whytrl-code.vercel.app> — install
+  করে offline-এও ব্যবহার করা যায় (প্রথমবার online-এ খুলতে হবে)।
 - Extension থাকে ব্রাউজারের storage-এ, একটি ডিভাইসে; code extension
   sandboxed Web Worker-এ চলে (DOM/Node নেই)। VS Code code extension
   compatible নয় (শুধু declarative import), hosted marketplace এখনো

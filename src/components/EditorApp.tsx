@@ -58,7 +58,19 @@ import {
 import { outlineOf } from "@/lib/outline";
 import { checkWorkspace, type Problem } from "@/lib/problems";
 import { findColors, isImagePath } from "@/lib/richViews";
-import { buildHtmlPreview, canPreview, canRun, markdownToHtml, runJavaScript } from "@/lib/run";
+import { isPythonPath, runPython } from "@/lib/pythonRunner";
+import {
+  isStandaloneDisplay,
+  registerServiceWorker,
+  type BeforeInstallPromptEvent,
+} from "@/lib/pwa";
+import { buildHtmlPreview, canPreview, canRunJavaScript, markdownToHtml, runJavaScript } from "@/lib/run";
+import {
+  SETTINGS_SYNC_FILENAME,
+  buildSettingsExport,
+  parseSettingsImport,
+  summarizeSettingsImport,
+} from "@/lib/settingsSync";
 import { replaceInWorkspace, type SearchMatch } from "@/lib/search";
 import {
   addComment,
@@ -195,6 +207,9 @@ export default function EditorApp() {
   const showViewRef = useRef<(v: SidebarView) => void>(() => {});
   const openNodeRef = useRef<(node: WorkspaceNode) => void>(() => {});
   const importInputRef = useRef<HTMLInputElement>(null);
+  const settingsInputRef = useRef<HTMLInputElement>(null);
+  const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
+  const [pythonRunning, setPythonRunning] = useState(false);
   const isMobileRef = useRef(false);
   const tabsRef = useRef<HTMLDivElement>(null);
 
@@ -341,6 +356,37 @@ export default function EditorApp() {
     mq.addEventListener("change", update);
     return () => mq.removeEventListener("change", update);
   }, []);
+
+  // PWA (v3.3): offline shell in production + install prompt capture.
+  useEffect(() => {
+    registerServiceWorker();
+    if (
+      isStandaloneDisplay(
+        (q) => window.matchMedia(q),
+        (navigator as Navigator & { standalone?: boolean }).standalone,
+      )
+    ) {
+      return;
+    }
+    const onPrompt = (e: Event) => {
+      e.preventDefault();
+      setInstallPrompt(e as BeforeInstallPromptEvent);
+    };
+    const onInstalled = () => setInstallPrompt(null);
+    window.addEventListener("beforeinstallprompt", onPrompt);
+    window.addEventListener("appinstalled", onInstalled);
+    return () => {
+      window.removeEventListener("beforeinstallprompt", onPrompt);
+      window.removeEventListener("appinstalled", onInstalled);
+    };
+  }, []);
+
+  const handleInstallApp = useCallback(async () => {
+    if (!installPrompt) return;
+    await installPrompt.prompt();
+    const choice = await installPrompt.userChoice.catch(() => null);
+    if (choice?.outcome === "accepted") setInstallPrompt(null);
+  }, [installPrompt]);
 
   // Keep the active tab visible when many files are open.
   useEffect(() => {
@@ -952,28 +998,128 @@ export default function EditorApp() {
     }
   };
 
-  /* ---------- run & preview ---------- */
-  const runNode = useCallback((node: WorkspaceNode) => {
-    setBottomOpen(true);
-    setBottomTab("output");
-    if (canRun(node.path)) {
-      const result = runJavaScript(node.content ?? "");
-      setOutput([`▶ ${node.path}`, ...result.lines]);
-      setOutputError(result.error);
-    } else if (["py", "cpp", "cc"].includes(extensionOf(node.path))) {
-      setOutput([
-        `${node.path}: ${languageOf(node.path)} runs on your computer, not in the browser yet.`,
-        "Download the file (⬇ in Explorer) and run it locally:",
-        extensionOf(node.path) === "py"
-          ? `  python ${baseName(node.path)}`
-          : `  g++ ${baseName(node.path)} -o main && ./main`,
-      ]);
-      setOutputError(undefined);
-    } else {
-      setOutput([`${node.path}: only JavaScript can run in the browser. Use Preview for HTML/Markdown.`]);
-      setOutputError(undefined);
+  /* ---------- settings sync file (v3.3) ---------- */
+  const handleExportSettings = useCallback(() => {
+    const data = buildSettingsExport({
+      theme,
+      settings,
+      keybindings,
+      layout: { sidebarOpen, sidebarWidth, bottomHeight },
+      uiLang,
+      extensions: installedExts.map((e) => ({ id: e.id, enabled: e.enabled })),
+    });
+    downloadBlob(
+      new Blob([JSON.stringify(data, null, 2) + "\n"], { type: "application/json" }),
+      SETTINGS_SYNC_FILENAME,
+    );
+    flash("Settings exported — theme, shortcuts, layout and extension list (no files or secrets).");
+  }, [theme, settings, keybindings, sidebarOpen, sidebarWidth, bottomHeight, uiLang, installedExts, flash]);
+
+  const handleImportSettingsFile = async (files: FileList) => {
+    const file = files[0];
+    if (!file) return;
+    const result = parseSettingsImport(await file.text());
+    if (!result.ok || !result.value) {
+      flash(summarizeSettingsImport(result));
+      return;
     }
-  }, []);
+    const v = result.value;
+    const extraSkipped: string[] = [];
+    if (v.theme) {
+      if (availableThemes.some((th) => th.id === v.theme)) setTheme(v.theme);
+      else extraSkipped.push(`theme "${v.theme}" (not available here — enable its extension first)`);
+    }
+    if (v.settings) setSettings(v.settings);
+    if (v.keybindings) {
+      setKeybindings((prev) => ({ ...prev, ...v.keybindings }));
+    }
+    if (v.layout) {
+      if (typeof v.layout.sidebarOpen === "boolean") setSidebarOpen(v.layout.sidebarOpen);
+      if (v.layout.sidebarWidth) setSidebarWidth(v.layout.sidebarWidth);
+      if (v.layout.bottomHeight) {
+        setBottomHeight(clampBottomHeight(v.layout.bottomHeight, window.innerHeight));
+      }
+    }
+    if (v.uiLang) setUiLang(v.uiLang);
+    if (v.extensions) {
+      // Gallery extensions can be (re)installed from their ids alone;
+      // third-party ids are only toggled when already installed here —
+      // their code is deliberately never inside a settings file.
+      let next = installedExts;
+      for (const entry of v.extensions) {
+        const gallery = GALLERY.find((g) => extId(g.manifest) === entry.id);
+        if (gallery && !next.some((e) => e.id === entry.id)) {
+          next = installExtension(next, {
+            manifest: gallery.manifest,
+            main: gallery.main,
+            readme: gallery.readme,
+            source: "gallery",
+          }).list;
+        }
+        if (next.some((e) => e.id === entry.id)) {
+          next = setExtensionEnabled(next, entry.id, entry.enabled);
+          if (!entry.enabled) deactivateExt(entry.id);
+        } else {
+          extraSkipped.push(`extension "${entry.id}" (not installed here)`);
+        }
+      }
+      setInstalledExts(next);
+    }
+    flash(
+      summarizeSettingsImport({
+        ...result,
+        skipped: [...result.skipped, ...extraSkipped],
+      }),
+    );
+  };
+
+  /* ---------- run & preview ---------- */
+  const runNode = useCallback(
+    (node: WorkspaceNode) => {
+      setBottomOpen(true);
+      setBottomTab("output");
+      if (canRunJavaScript(node.path)) {
+        const result = runJavaScript(node.content ?? "");
+        setOutput([`▶ ${node.path}`, ...result.lines]);
+        setOutputError(result.error);
+      } else if (isPythonPath(node.path)) {
+        if (pythonRunning) {
+          flash("Python is already running — wait for it to finish.");
+          return;
+        }
+        setPythonRunning(true);
+        setOutputError(undefined);
+        setOutput([`▶ ${node.path} (Python, in-browser)`]);
+        void runPython(node.content ?? "", baseName(node.path), (event) => {
+          if (event.type === "loading") {
+            setOutput((prev) => [...prev, `⏳ ${t(lang, "pythonLoading")}`]);
+          } else if (event.type === "line") {
+            setOutput((prev) => [...prev.slice(-500), event.text]);
+          }
+        })
+          .then((result) => {
+            if (result.lines.length === 0 && !result.error) {
+              setOutput((prev) => [...prev, "(no output)"]);
+            }
+            setOutputError(result.error);
+          })
+          .finally(() => setPythonRunning(false));
+      } else if (["cpp", "cc", "cxx"].includes(extensionOf(node.path))) {
+        setOutput([
+          `${node.path}: C++ is edit-only in the browser for now.`,
+          "Download the file (⬇ in Explorer) and compile it locally:",
+          `  g++ ${baseName(node.path)} -o main && ./main`,
+        ]);
+        setOutputError(undefined);
+      } else {
+        setOutput([
+          `${node.path}: JavaScript and Python can run in the browser. Use Preview for HTML/Markdown.`,
+        ]);
+        setOutputError(undefined);
+      }
+    },
+    [pythonRunning, lang, flash],
+  );
 
   const previewNode = useMemo(() => {
     if (activeNode && canPreview(activeNode.path)) return activeNode;
@@ -1269,7 +1415,7 @@ export default function EditorApp() {
         run: () => openNode(n),
       }));
     return [
-      { id: "run", label: "Run current file", hint: "JavaScript → Output", run: () => activeNode && runNode(activeNode) },
+      { id: "run", label: "Run current file", hint: "JavaScript/Python → Output", run: () => activeNode && runNode(activeNode) },
       { id: "debug", label: "Open debugger", hint: keybindings.debug, run: () => showView("debug") },
       { id: "inline", label: "Inline edit selection (AI/local)", hint: keybindings.inlineEdit, run: openInlineEdit },
       { id: "agent", label: "Open FIDARAR AI (Ask / Plan / Agent)", run: () => showView("assistant") },
@@ -1303,6 +1449,11 @@ export default function EditorApp() {
       { id: "goto", label: "Go to line…", run: () => setGotoOpen(true) },
       { id: "snapshot", label: "Take version snapshot", hint: keybindings.snapshot, run: () => takeSnapshot() },
       { id: "export", label: "Export workspace as ZIP", run: handleExportZip },
+      { id: "settings-export", label: "Settings: Export settings sync file", run: handleExportSettings },
+      { id: "settings-import", label: "Settings: Import settings sync file…", run: () => settingsInputRef.current?.click() },
+      ...(installPrompt
+        ? [{ id: "install-app", label: "Install WHYTRL Code app", run: () => void handleInstallApp() }]
+        : []),
       { id: "zen", label: "Toggle zen mode", run: () => setZen((v) => !v) },
       { id: "about", label: "About WHYTRL Code", run: () => setAboutOpen(true) },
       ...availableThemes.map((th) => ({
@@ -1313,7 +1464,7 @@ export default function EditorApp() {
       ...fileCommands,
     ];
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [nodes, activeNode, openNode, runNode, takeSnapshot, handleExportZip, keybindings, changes.length, availableThemes, contributions, runExtCommand, handleInstallExtUrl, handleCreateExtension, handlePackageExtension]);
+  }, [nodes, activeNode, openNode, runNode, takeSnapshot, handleExportZip, keybindings, changes.length, availableThemes, contributions, runExtCommand, handleInstallExtUrl, handleCreateExtension, handlePackageExtension, handleExportSettings, installPrompt, handleInstallApp]);
 
   /* ---------- global shortcuts (rebindable) ---------- */
   useEffect(() => {
@@ -1393,9 +1544,18 @@ export default function EditorApp() {
               <small>A WHYTRL product</small>
             </span>
           </div>
-          <button className="btn primary" disabled={!activeNode} onClick={() => activeNode && runNode(activeNode)}>
-            ▶ {t(lang, "run")}
+          <button
+            className="btn primary"
+            disabled={!activeNode || pythonRunning}
+            onClick={() => activeNode && runNode(activeNode)}
+          >
+            {pythonRunning ? "⏳ Python…" : `▶ ${t(lang, "run")}`}
           </button>
+          {installPrompt && (
+            <button className="btn" onClick={() => void handleInstallApp()}>
+              ⬇ {t(lang, "installApp")}
+            </button>
+          )}
           <button className="btn" onClick={() => setPreviewOpen((v) => !v)}>
             {previewOpen ? "Hide preview" : t(lang, "preview")}
           </button>
@@ -1424,6 +1584,17 @@ export default function EditorApp() {
           </select>
           <button className="btn" onClick={() => setZen(true)}>{t(lang, "zen")}</button>
           <button className="btn" onClick={() => setAboutOpen(true)}>{t(lang, "about")}</button>
+          <input
+            ref={settingsInputRef}
+            type="file"
+            accept=".json,application/json"
+            hidden
+            aria-label="Import settings sync file"
+            onChange={(e) => {
+              if (e.target.files?.length) void handleImportSettingsFile(e.target.files);
+              e.target.value = "";
+            }}
+          />
           <input
             ref={importInputRef}
             type="file"
@@ -1685,6 +1856,8 @@ export default function EditorApp() {
                 keybindings={keybindings}
                 onKeybindings={setKeybindings}
                 uiLang={uiLang}
+                onExportSettings={handleExportSettings}
+                onImportSettings={() => settingsInputRef.current?.click()}
                 onUiLang={(l) => {
                   setUiLang(l);
                   if (l === "bn" && !extOn("language-bn")) {
@@ -1788,7 +1961,7 @@ export default function EditorApp() {
                   <div className="logo-mark" style={{ width: 56, height: 56, fontSize: 28, margin: "0 auto" }}>W</div>
                   <h1>WHYTRL Code</h1>
                   <p className="muted">
-                    A WHYTRL product, v3.2. Open a file from the Explorer, or press{" "}
+                    A WHYTRL product, v3.3. Open a file from the Explorer, or press{" "}
                     <span className="kbd">{keybindings.palette}</span> for commands.{" "}
                     <span className="kbd">{keybindings.inlineEdit}</span> inline-edits a selection.
                   </p>
@@ -1837,7 +2010,7 @@ export default function EditorApp() {
 
       {!zen && (
         <footer className="statusbar">
-          <span>WHYTRL Code v3.2</span>
+          <span>WHYTRL Code v3.3</span>
           <button onClick={() => showView("source")} title="Local source control">
             ⑂ {changes.length} change{changes.length === 1 ? "" : "s"}
           </button>

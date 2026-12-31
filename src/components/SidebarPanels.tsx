@@ -8,7 +8,7 @@ import {
   type KeyAction,
 } from "@/lib/keybindings";
 import type { LineComment } from "@/lib/share";
-import type { UiLang } from "@/lib/i18n";
+import { t, type UiLang } from "@/lib/i18n";
 import type { Problem } from "@/lib/problems";
 import { searchWorkspace, type SearchMatch } from "@/lib/search";
 import {
@@ -184,6 +184,9 @@ interface SettingsProps {
   onKeybindings?: (bindings: Record<KeyAction, string>) => void;
   uiLang?: UiLang;
   onUiLang?: (lang: UiLang) => void;
+  /** Settings sync file (v3.3): export/import JSON, no secrets/files. */
+  onExportSettings?: () => void;
+  onImportSettings?: () => void;
 }
 
 const KEY_ACTIONS: { id: KeyAction; label: string }[] = [
@@ -200,7 +203,9 @@ const KEY_ACTIONS: { id: KeyAction; label: string }[] = [
 export function SettingsPanel({
   settings, theme, themes, onSettings, onTheme,
   keybindings, onKeybindings, uiLang, onUiLang,
+  onExportSettings, onImportSettings,
 }: SettingsProps) {
+  const lang: UiLang = uiLang === "bn" ? "bn" : "en";
   const set = (patch: Partial<EditorSettings>) => onSettings({ ...settings, ...patch });
   const availableThemes = themes ?? THEMES;
   const conflicts = keybindings ? findConflicts(keybindings) : [];
@@ -261,6 +266,28 @@ export function SettingsPanel({
           <input type="checkbox" checked={settings.lineNumbers} onChange={(e) => set({ lineNumbers: e.target.checked })} />
           Line numbers
         </label>
+        {(onExportSettings || onImportSettings) && (
+          <div>
+            <p className="muted" style={{ margin: "0 0 .3rem" }}>
+              {t(lang, "settingsSync")}
+            </p>
+            <div className="row" style={{ gap: ".4rem", flexWrap: "wrap" }}>
+              {onExportSettings && (
+                <button className="btn small" onClick={onExportSettings}>
+                  ⬇ {t(lang, "exportSettings")}
+                </button>
+              )}
+              {onImportSettings && (
+                <button className="btn small" onClick={onImportSettings}>
+                  ⬆ {t(lang, "importSettings")}
+                </button>
+              )}
+            </div>
+            <p className="muted" style={{ marginTop: ".35rem" }}>
+              {t(lang, "settingsSyncNote")}
+            </p>
+          </div>
+        )}
         {keybindings && onKeybindings && (
           <div>
             <p className="muted" style={{ marginBottom: ".3rem" }}>

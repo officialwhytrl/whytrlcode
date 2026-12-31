@@ -29,6 +29,12 @@ export const STRINGS = {
     debug: "Debug",
     share: "Share",
     closePanel: "Close panel",
+    installApp: "Install app",
+    exportSettings: "Export settings",
+    importSettings: "Import settings",
+    settingsSync: "Settings sync file",
+    settingsSyncNote: "Carry your theme, editor settings, shortcuts, layout and extension list to another device as a JSON file. No files, no secrets, no API keys are included.",
+    pythonLoading: "Loading Python runtime (first run downloads it once)…",
   },
   bn: {
     explorer: "এক্সপ্লোরার",
@@ -52,6 +58,12 @@ export const STRINGS = {
     debug: "ডিবাগ",
     share: "শেয়ার",
     closePanel: "প্যানেল বন্ধ করুন",
+    installApp: "অ্যাপ ইনস্টল করুন",
+    exportSettings: "সেটিংস এক্সপোর্ট",
+    importSettings: "সেটিংস ইমপোর্ট",
+    settingsSync: "সেটিংস সিঙ্ক ফাইল",
+    settingsSyncNote: "থিম, এডিটর সেটিংস, শর্টকাট, লেআউট আর এক্সটেনশনের তালিকা JSON ফাইল হিসেবে অন্য ডিভাইসে নিন। কোনো ফাইল, গোপন তথ্য বা API key এতে থাকে না।",
+    pythonLoading: "Python runtime লোড হচ্ছে (প্রথমবার একবার ডাউনলোড হবে)…",
   },
 } as const;
 

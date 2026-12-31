@@ -82,8 +82,8 @@ if (typeof document !== "undefined") {
 }
 `;
 
-const MAIN_PY = `# Python files can be edited here.
-# To run this file, download it and run: python main.py
+const MAIN_PY = `# Press Run — Python executes right here in your browser.
+# (First run downloads the Python runtime once; standard library only.)
 
 
 def greet(name: str) -> str:
@@ -117,7 +117,8 @@ Welcome to **WHYTRL Code** — a code editor by WHYTRL.
 - Press **Ctrl+Shift+P** for the command palette, **Ctrl+K** for inline edit
 - Run JavaScript with the **Run** button
 - Preview HTML/Markdown with **Preview**
-- Python/C++: download the file to run it on your computer
+- Python: press Run to execute it in the browser
+- C++: download the file to compile it on your computer
 `;
 
 const PACKAGE_JSON = `{

@@ -19,7 +19,8 @@ export const TERMINAL_HELP = [
   "  ls [folder]        list files",
   "  cat <file>         print a file",
   "  open <file>        open a file in the editor",
-  "  run <file>         run a JavaScript file (Output panel)",
+  "  run <file>         run a JavaScript or Python file (Output panel)",
+  "  python <file>      run a Python file (Pyodide, in-browser)",
   "  touch <file>       create an empty file",
   "  mkdir <folder>     create a folder",
   "  theme <name>       switch theme: " + THEMES.map((t) => t.id).join(", "),
@@ -74,7 +75,9 @@ export function executeCommand(input: string, nodes: WorkspaceNode[]): TerminalR
       }
       return { lines: [`Opened ${path}`], actions: [{ type: "open", path }] };
     }
-    case "run": {
+    case "run":
+    case "python":
+    case "python3": {
       const node = findNode(nodes, path);
       if (!node || node.type !== "file") {
         return { lines: [`run: ${path || "(no file)"}: not found`], actions: [] };

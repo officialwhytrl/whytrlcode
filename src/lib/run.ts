@@ -112,6 +112,11 @@ export function canPreview(path: string): boolean {
   return ["html", "htm", "md"].includes(extensionOf(path));
 }
 
+/** JavaScript runs in-page; Python runs via Pyodide in a worker (v3.3). */
 export function canRun(path: string): boolean {
+  return ["js", "mjs", "py"].includes(extensionOf(path));
+}
+
+export function canRunJavaScript(path: string): boolean {
   return ["js", "mjs"].includes(extensionOf(path));
 }

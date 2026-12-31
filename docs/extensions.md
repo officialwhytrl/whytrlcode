@@ -579,10 +579,10 @@ ratings, or prices with suspicion — there is no such marketplace yet.
   terminal APIs for extensions.
 - **No VS Code code-extension compatibility** and no Marketplace
   access — declarative import only, as described above.
-- **Python and C++ are still edit-only in the editor itself.**
-  Extensions do not change that; running Python/C++ still means
-  downloading the file and running it on your own machine. JavaScript
-  runs in-page.
+- **Python runs in the editor (Pyodide, standard library only); C++ is
+  still edit-only.** Extensions do not change that; running C++ still
+  means downloading the file and compiling it on your own machine.
+  JavaScript runs in-page.
 - **No hosted Gallery yet.** Publishing is file/URL sharing until the
   hosted Gallery ships.
 

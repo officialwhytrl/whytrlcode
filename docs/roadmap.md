@@ -43,15 +43,18 @@ working.
 *Status: planned, not yet available. Today, files persist on one device
 only.*
 
-### 3. Run Python and C++ via a server sandbox
+### 3. Run C++ (and richer Python) via a sandbox
 
-Today Python and C++ files are edit-only in the browser; running them
-means downloading the file. The plan is a server-side sandbox that
-compiles/runs code in isolation and streams output back to the Output
+Since v3.3, Python runs in the browser via Pyodide (WebAssembly,
+standard library only). C++ files are still edit-only; running them
+means downloading the file. The remaining plan is a sandbox (WASM
+toolchain or server-side) that compiles/runs C++ — and later Python
+with packages — in isolation and streams output back to the Output
 panel, with strict limits (time, memory, no network, no access to other
 users' work).
 
-*Status: planned, not yet available.*
+*Status: Python in-browser shipped in v3.3; C++ planned, not yet
+available.*
 
 ### 4. Desktop app
 

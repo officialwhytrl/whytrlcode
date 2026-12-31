@@ -11,13 +11,19 @@ export function AboutDialog({ onClose }: { onClose: () => void }) {
           <span className="logo-mark">W</span>
           <span>
             WHYTRL Code
-            <small>A WHYTRL product · v3.2</small>
+            <small>A WHYTRL product · v3.3</small>
           </span>
         </div>
         <p>
           WHYTRL Code is a code editor by <b>WHYTRL</b> (Why Technology And Research Labs) —
           built to ask <i>why</i> and <i>how</i>, in English and বাংলা.
         </p>
+        <h3>What&apos;s new in v3.3</h3>
+        <ul style={{ lineHeight: 1.7 }}>
+          <li>Python runs in the browser — press Run on a .py file (Pyodide/WebAssembly in a worker; first run downloads the runtime once, standard library only, input() not supported yet, runaway loops time out safely)</li>
+          <li>Installable app + offline — install WHYTRL Code from the header button when offered, and the editor shell opens offline after the first visit</li>
+          <li>Settings sync file — export/import theme, editor settings, shortcuts, layout and your extension list as JSON (Settings panel or command palette); never includes files or secrets</li>
+        </ul>
         <h3>What&apos;s new in v3.2</h3>
         <ul style={{ lineHeight: 1.7 }}>
           <li>Sidebar fixed on phones: a visible ✕ close button, tap-outside backdrop, opening a file auto-closes it, and it starts closed on small screens (your choice is remembered)</li>
@@ -50,8 +56,9 @@ export function AboutDialog({ onClose }: { onClose: () => void }) {
           <div><b>URDHO</b><span>Partner team</span></div>
         </div>
         <p className="muted" style={{ marginTop: "1rem" }}>
-          Honest notes: Python/C++ files can be edited here; download them to run on your
-          computer. Files, commits and comments auto-save in this browser — source control
+          Honest notes: Python runs in the browser (standard library; first run
+          downloads the runtime); C++ files are edit-only — download them to compile
+          on your computer. Files, commits and comments auto-save in this browser — source control
           is local, not GitHub, and sharing is by link/file, not real-time multiplayer.
           FIDARAR AI uses a real provider only when an API key is configured on the
           server — otherwise it clearly runs in local mode with real, limited transforms.

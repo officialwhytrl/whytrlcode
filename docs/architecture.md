@@ -306,7 +306,8 @@ list:
 
 - It cannot run programs, read the user's disk, or reach the network.
 - `run <file>` runs JavaScript through the same in-page runner as the Run
-  button, in the user's own tab.
+  button, and Python through the Pyodide worker (`pythonRunner.ts`),
+  in the user's own tab.
 - Unknown commands return a helpful error listing `help`; there is no
   pass-through to any system command.
 - File-creating commands (`touch`, `mkdir`) go through `fileTree.ts`, so
@@ -314,8 +315,13 @@ list:
 
 Similarly, JavaScript execution (`run.ts`) runs code the user wrote, in
 their own browser tab, with a captured console — the same trust level as
-opening the file locally. It has no server access. Python and C++ files
-are edit-only in the browser; running them requires downloading the file.
+opening the file locally. It has no server access. Python runs via
+Pyodide (pinned CDN build, lazily loaded into a Web Worker with a 30s
+timeout; standard library only, no `input()` yet). C++ files are
+edit-only in the browser; running them requires downloading the file.
+The PWA shell (`public/sw.js`, `src/lib/pwa.ts`) caches the app shell
+for offline use and never caches `/api/*`; settings move between
+devices via the whitelist-only sync file (`src/lib/settingsSync.ts`).
 
 ## How to extend
 
