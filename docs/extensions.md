@@ -15,9 +15,13 @@ extensions cannot do today.
   marketplace yet, and this document invents no download counts,
   ratings, or prices — there are none to report.
 - WHYTRL Code extensions use WHYTRL Code's own manifest and `whytrl`
-  API. **VS Code code extensions are not compatible** with WHYTRL Code
-  (see "Importing from VS Code" below). Only *declarative* VS Code
-  contributions — themes, snippets, languages — can be imported.
+  API. Since v3.6, a `vscode` API shim also runs *simple* VS Code-style
+  code extensions, and `.vsix` import applies declarative contributions
+  with a compatibility report (see "Importing from VS Code" below).
+  **Not every VS Code extension can run here** — many need Node/desktop
+  APIs, native binaries, language servers or debuggers — and Marketplace
+  terms restrict Marketplace extensions in other editors, so WHYTRL Code
+  never fetches from the Marketplace.
 - Extension code runs in a browser Web Worker sandbox. There is no
   Node.js, no filesystem access to your computer, and no native
   modules. Installed extensions live in your browser's storage, on one
@@ -46,9 +50,9 @@ device and browser. Clearing browser site data removes them, just as
 it removes your workspace — keep copies of any `.whyext` files you
 care about.
 
-### The built-in Gallery (v3.1)
+### The built-in Gallery
 
-The Gallery ships inside the editor with **15 extensions**:
+The Gallery ships inside the editor with **17 extensions**:
 
 Migrated from the v3.0 built-in packs (9):
 
@@ -73,6 +77,14 @@ New in v3.1 (6):
 - **JSON Tools** — inspect and tidy JSON files
 - **Markdown Tools** — helpers for Markdown writing
 - **Git Helper** — helpers around the editor's local source control
+
+New in v3.6 (2), written against the VS Code API and running on the
+compatibility shim:
+
+- **Word Counter (VS Code API)** — word/line/character counts via
+  `vscode.window.activeTextEditor`, configuration and a status bar item
+- **Line Tools (VS Code API)** — sort/dedupe lines and transform
+  selection case via `editor.edit()` and `showQuickPick`
 
 These are real, installable extensions in the same system described
 below — enabling or disabling one really changes editor behavior.
@@ -519,31 +531,75 @@ covers the same flow.
 
 ## Importing from VS Code — what works and what does not
 
-WHYTRL Code can import **declarative** VS Code contributions:
+Can every VS Code extension be added to WHYTRL Code? **No** — and this
+section states plainly what does work, what partially works, and what
+cannot work in a browser editor.
 
-- a `.vsix` package, a theme JSON file, or a snippet JSON file can be
-  imported, and its **themes, snippets, and language associations**
-  are applied in WHYTRL Code.
+Import a `.vsix` file you supply (Install from file/URL). WHYTRL Code
+unzips it, reads `extension/package.json`, statically analyzes the entry
+code, and shows a **compatibility report** before installing: what will
+be applied, what will be skipped, and why. The report is stored with the
+extension and shown on its details page with a compatibility badge
+(Fully compatible / Partially compatible / Declarative only / Not
+compatible).
 
-What does **not** work, stated clearly:
+### Compatibility matrix
 
-- **VS Code code extensions are not compatible with WHYTRL Code.**
-  They are written against VS Code's `vscode` API and extension host,
-  which are different from WHYTRL Code's `whytrl` API and worker host.
-  Importing a `.vsix` never runs its code; only its declarative
-  contributions are taken, and the UI labels the import that way.
-- There is **no VS Code Marketplace access** in WHYTRL Code, and no
-  claim of Marketplace compatibility. (This is the same reason editor
-  forks that cannot use Microsoft's Marketplace under its terms use
-  alternative registries such as Open VSX; WHYTRL Code instead has its
-  own Gallery and `.whyext` format.)
+| Area | Status | Notes |
+| --- | --- | --- |
+| Themes | Works | Workbench + token colors mapped to WHYTRL Code colors |
+| Snippets | Works | `{language, path}` snippet files resolved |
+| Languages | Works | id/aliases/extensions + basic language configuration (comments, brackets) |
+| Grammars | Partial | Language association recorded; TextMate highlighting does not run (WHYTRL Code has its own highlighter) |
+| Keybindings | Works | `cmd`/`win` map to `ctrl`; `when` clauses are kept but not evaluated |
+| Commands / menus / views declarations | Works when code runs | `editor/title` and `commandPalette` menus render; other menus are reported skipped; custom view containers become sidebar views |
+| Configuration | Works | string/number/boolean properties with defaults; array/object types are reported skipped |
+| Simple code extensions (`require("vscode")`) | Works via shim | See API list below; runs sandboxed with permission consent |
+| Relative `require()` / bundled JS+JSON files | Works | Resolved from package files (size-capped) |
+| Node.js modules (`fs`, `child_process`, …) | Cannot work | No Node/desktop APIs in a browser Web Worker |
+| Native binaries (`.node`, `.dll`, …) | Cannot work | Nothing native runs in the browser |
+| Language servers / LSP | Cannot work | No server processes; provider registration is logged and ignored |
+| Debugger / tasks / SCM / authentication APIs | Cannot work | Reported in the compatibility report; calls fail clearly |
+| Webviews / custom editors / notebooks / tree views | Cannot work | Views show text content only |
+| Network (`fetch`, WebSocket) | Blocked by default | Only with a declared `network` capability + user consent (a `.vsix` cannot declare WHYTRL capabilities, so its network calls fail) |
+| VS Code Marketplace | No access | Marketplace terms restrict Marketplace extensions in other editors; WHYTRL Code never fetches from it |
 
-If you maintain a VS Code theme or snippet pack, the declarative parts
-will generally import as-is. If you maintain a VS Code code extension,
-porting means writing a WHYTRL Code manifest and `main.js` against the
-`whytrl` API above — the concepts (manifest, activation events,
-contribution points) will feel familiar, but the API surface is
-WHYTRL Code's own and deliberately smaller.
+### The `vscode` API shim
+
+Simple extensions whose entry point only uses these APIs run in the
+sandboxed host: `window.showInformationMessage/showWarningMessage/
+showErrorMessage/showInputBox/showQuickPick`, `window.activeTextEditor`
+(`document` with `getText/lineAt/offsetAt/positionAt`, `selection`,
+`edit()` insert/replace/delete), `window.visibleTextEditors`,
+`window.onDidChangeActiveTextEditor`, `window.createOutputChannel`,
+`window.createStatusBarItem`, `window.showTextDocument`,
+`window.withProgress`, `commands.registerCommand/
+registerTextEditorCommand/executeCommand/getCommands`,
+`workspace.getConfiguration` (synchronous get from cached values,
+`update` persists), `workspace.workspaceFolders`, `workspace.textDocuments`,
+`workspace.findFiles`, read-only `workspace.fs.readFile/stat`,
+`workspace.openTextDocument`, `env.language/appName/appHost/uriScheme/
+clipboard/openExternal`, `extensions.getExtension/all`, and the value
+classes `Uri`, `Position`, `Range`, `Selection`, `Disposable`,
+`EventEmitter`, `CancellationTokenSource`, `MarkdownString`,
+`SnippetString`, `ThemeIcon`, `ThemeColor`, `RelativePattern`.
+`context.subscriptions`, `globalState`/`workspaceState`, `secrets`
+(stored in browser storage, not encrypted), `extensionUri` and
+`asAbsolutePath` are provided. Unsupported APIs throw a clear error (or
+log and return a disposable for provider registration) — they never
+crash the editor, and the failure appears in the Output panel.
+
+Activation events `onCommand:`, `onLanguage:`, `onView:`,
+`workspaceContains:`, `*` and `onStartupFinished` fire; implicit
+activation for contributed commands/views/languages is derived like VS
+Code. Other events (`onDebug`, `onWebviewPanel:`, `onTaskType:`, …) are
+reported as skipped.
+
+If you maintain a VS Code theme or snippet pack, it will generally
+import as-is. If you maintain a simple VS Code code extension, it may
+run unchanged on the shim; check the compatibility report. Porting to
+the native `whytrl` API remains the way to use WHYTRL-specific features
+(views with content, storage, status items) with full fidelity.
 
 ## Publishing: today and planned
 
@@ -573,12 +629,17 @@ ratings, or prices with suspicion — there is no such marketplace yet.
   no account or cloud sync yet; clearing browser data removes them.
 - **Worker sandbox.** Extension code has no DOM, no Node.js, no
   filesystem, and no native modules. Anything an extension does goes
-  through the async `whytrl` API.
+  through the async `whytrl` API or the `vscode` shim on top of it.
+  Network is blocked unless the extension declares the `network`
+  capability and the user consents.
 - **The API is intentionally small.** There are no diagnostics, hover,
   or formatting providers yet (planned, above), and no debugger or
   terminal APIs for extensions.
-- **No VS Code code-extension compatibility** and no Marketplace
-  access — declarative import only, as described above.
+- **Partial VS Code compatibility, no Marketplace access.** Simple
+  VS Code-style extensions run on the `vscode` API shim and declarative
+  contributions import with a compatibility report, as described above;
+  Node/native/language-server/debugger extensions cannot run in a
+  browser editor.
 - **Python runs in the editor (Pyodide, standard library only); C++ is
   still edit-only.** Extensions do not change that; running C++ still
   means downloading the file and compiling it on your own machine.

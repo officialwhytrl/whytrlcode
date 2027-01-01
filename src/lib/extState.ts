@@ -22,6 +22,10 @@ export interface InstalledExtension {
   manifest: ExtManifest;
   /** Extension entry code (code extensions only; declarative have none). */
   main?: string;
+  /** Package JS/JSON files for relative require() in the host (v3.6). */
+  files?: Record<string, string>;
+  /** Entry path inside `files`. */
+  entryPath?: string;
   readme?: string;
   source: ExtensionSource;
   enabled: boolean;
@@ -58,6 +62,8 @@ export function defaultInstalled(
 export interface InstallEntry {
   manifest: ExtManifest;
   main?: string;
+  files?: Record<string, string>;
+  entryPath?: string;
   readme?: string;
   source: ExtensionSource;
 }
@@ -80,6 +86,8 @@ export function installExtension(
           id,
           manifest: entry.manifest,
           main: entry.main,
+          files: entry.files,
+          entryPath: entry.entryPath,
           readme: entry.readme,
           source: entry.source,
           enabled: true,
@@ -99,6 +107,8 @@ export function installExtension(
             ...e,
             manifest: entry.manifest,
             main: entry.main,
+            files: entry.files ?? e.files,
+            entryPath: entry.entryPath ?? e.entryPath,
             readme: entry.readme ?? e.readme,
             source: entry.source,
           }

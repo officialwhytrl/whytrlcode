@@ -3,12 +3,17 @@
  *
  * Manifests intentionally follow the familiar `package.json` shape used by
  * VS Code-style extensions (`publisher`, `name`, `engines`, `contributes`,
- * `activationEvents`) so authors feel at home, but the runtime API is
- * WHYTRL Code's own (`whytrl.*`). WHYTRL Code is NOT compatible with the
- * VS Code Marketplace or with VS Code code extensions; only declarative
- * contributions (themes, snippets, languages) can be imported from a
- * `.vsix` — see extPackage.ts.
+ * `activationEvents`) so authors feel at home. The runtime API is WHYTRL
+ * Code's own (`whytrl.*`); since v3.6 a `vscode` API shim (extHost.ts)
+ * also lets simple VS Code-style code extensions run sandboxed, and
+ * `.vsix` import applies declarative contributions plus a compatibility
+ * report (extCompat.ts). Not every VS Code extension can run here — many
+ * need Node/desktop APIs, native binaries, language servers or
+ * debuggers — and Marketplace terms restrict Marketplace extensions in
+ * other editors, so WHYTRL Code never fetches from the Marketplace.
  */
+
+import type { ExtCompatReport } from "./extCompat";
 
 export interface ExtCommand {
   command: string;
@@ -43,6 +48,18 @@ export interface ExtLanguage {
   id: string;
   aliases?: string[];
   extensions: string[];
+  /** Basic language configuration imported from VS Code (v3.6). */
+  configuration?: {
+    lineComment?: string;
+    blockComment?: [string, string];
+    brackets?: [string, string][];
+  };
+}
+
+export interface ExtGrammar {
+  language: string;
+  scopeName: string;
+  path?: string;
 }
 
 export interface ExtView {
@@ -69,6 +86,7 @@ export interface ExtContributes {
   themes?: ExtTheme[];
   snippets?: ExtSnippet[];
   languages?: ExtLanguage[];
+  grammars?: ExtGrammar[];
   views?: ExtView[];
   menus?: Record<string, ExtMenuItem[]>;
   configuration?: {
@@ -91,6 +109,8 @@ export interface ExtManifest {
   browser?: string;
   capabilities?: string[];
   contributes?: ExtContributes;
+  /** Compatibility report from import analysis (v3.6), when known. */
+  compat?: ExtCompatReport;
 }
 
 /** Version of the WHYTRL Code extension API implemented by this build. */

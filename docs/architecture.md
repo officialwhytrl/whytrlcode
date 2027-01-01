@@ -84,7 +84,7 @@ how it looks, that logic belongs in `src/lib`.
 | `testRunner.ts`   | Discovers `*.test.js` etc. and runs sync `test()`/`expect()`/`assert` tests in-page with per-test results. |
 | `extensions.ts`   | Shared extension state helpers (the v3.0 built-in packs were migrated into the Gallery in v3.1). |
 | `extManifest.ts`  | Extension manifest model: parsing/validation of the `package.json`-style manifest (`name`, `publisher`, `version`, `engines.whytrl` semver-range check, `activationEvents`, `capabilities`, `contributes`), activation-event matching, and the contribution registry shape. |
-| `extGallery.ts`   | The built-in WHYTRL Extension Gallery: the 15 bundled extensions (9 migrated v3.0 packs + 6 new), search/categories/recommended, and installed/enabled state. |
+| `extGallery.ts`   | The built-in WHYTRL Extension Gallery: the 17 bundled extensions (9 migrated v3.0 packs + 6 from 3.1 + 2 VS Code API samples), search/categories/recommended, and installed/enabled state. |
 | `extPackage.ts`   | `.whyext` package format (ZIP: `package.json` + `main.js` + `README.md`): reading/writing packages, single-JSON-manifest install, install-from-URL, Create Extension scaffold, Package Extension export, and declarative VS Code import (`.vsix`/theme/snippet JSON — themes/snippets/languages only). |
 | `extHost.ts`      | Sandboxed extension host: Web Worker lifecycle, lazy activation, permissions consent, the async `whytrl` API over worker RPC, contribution wiring, and error isolation. See "Extension system". |
 | `richViews.ts`    | CSV parsing, hex-color finding/replacing, image detection, Markdown plain-text round-trip for rendered editing. |
@@ -211,7 +211,7 @@ with an explanation rather than installed broken.
 
 ### Gallery and packages
 
-`extGallery.ts` holds the **built-in WHYTRL Extension Gallery**: 15
+`extGallery.ts` holds the **built-in WHYTRL Extension Gallery**: 17
 extensions bundled with the editor (the 9 v3.0 built-in packs migrated —
 Formatter, Lint Plus, React/Python/C++ Snippets, Themes Plus, বাংলা UI,
 GitHub Import, Test Runner — plus FIDARAR AI Prompt Pack, Bangla

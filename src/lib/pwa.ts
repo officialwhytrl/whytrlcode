@@ -12,7 +12,7 @@
  * bumping it discards every old cache on activate.
  */
 
-export const PWA_CACHE_VERSION = "whytrl-code-v3.5.1";
+export const PWA_CACHE_VERSION = "whytrl-code-v3.6.0";
 export const SERVICE_WORKER_PATH = "/sw.js";
 export const MANIFEST_PATH = "/manifest.webmanifest";
 

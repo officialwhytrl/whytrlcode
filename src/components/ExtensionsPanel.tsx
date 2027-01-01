@@ -5,8 +5,12 @@
  *
  * Honest scope: the WHYTRL Extension Gallery is built into the editor
  * (no hosted marketplace yet, no download counts or ratings). Third-party
- * extensions install from .whyext files / URLs / declarative VS Code
- * imports, and code extensions run sandboxed in a Web Worker.
+ * extensions install from .whyext files / URLs, and .vsix files import
+ * with a compatibility report (v3.6): declarative contributions apply,
+ * simple code extensions run on the vscode API shim, and anything needing
+ * Node/native/language-server/debugger support is reported as skipped.
+ * Not every VS Code extension can run here, and Marketplace terms
+ * restrict Marketplace extensions in other editors.
  */
 
 import { useMemo, useRef, useState } from "react";
@@ -19,9 +23,12 @@ import {
   type InstalledExtension,
 } from "@/lib/extState";
 import { markdownToHtml } from "@/lib/run";
+import { t, type UiLang } from "@/lib/i18n";
+import type { ExtCompatReport } from "@/lib/extCompat";
 import { ExtIcon, Icon } from "./icons";
 
 export interface ExtensionsPanelProps {
+  lang?: UiLang;
   installed: InstalledExtension[];
   /** Extension ids whose worker host is currently activated. */
   activeIds: string[];
@@ -56,6 +63,7 @@ const PERMISSION_LABELS: Record<string, string> = {
 
 export default function ExtensionsPanel(props: ExtensionsPanelProps) {
   const { installed, activeIds } = props;
+  const lang: UiLang = props.lang ?? "en";
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState("All");
   const [tab, setTab] = useState<Tab>("all");
@@ -132,21 +140,22 @@ export default function ExtensionsPanel(props: ExtensionsPanelProps) {
   return (
     <div className="pad scroll" style={{ display: "flex", flexDirection: "column", gap: ".7rem" }}>
       <div>
-        <h3 style={{ margin: "0 0 .25rem" }}>Extensions</h3>
+        <h3 style={{ margin: "0 0 .25rem" }}>{t(lang, "extensions")}</h3>
         <p className="muted" style={{ margin: 0, fontSize: ".82rem" }}>
-          WHYTRL Extension Gallery — {installed.length} installed, {enabledCount} enabled.
-          Code extensions run sandboxed in a Web Worker and ask permission before first
-          activation. No hosted marketplace yet: install third-party extensions from a
-          .whyext file or URL.
+          {installed.length} {t(lang, "extInstalledCount")}, {enabledCount}{" "}
+          {t(lang, "extEnabledCount")}. {t(lang, "extGalleryNote")}
+        </p>
+        <p className="muted" style={{ margin: ".35rem 0 0", fontSize: ".82rem" }}>
+          {t(lang, "extCompatNote")}
         </p>
       </div>
 
       <input
         className="field"
-        placeholder="Search extensions…"
+        placeholder={t(lang, "extSearch")}
         value={query}
         onChange={(e) => setQuery(e.target.value)}
-        aria-label="Search extensions"
+        aria-label={t(lang, "extSearch")}
       />
       <select
         className="field"
@@ -155,7 +164,7 @@ export default function ExtensionsPanel(props: ExtensionsPanelProps) {
         aria-label="Category"
       >
         {categories.map((c) => (
-          <option key={c} value={c}>{c === "All" ? "All categories" : c}</option>
+          <option key={c} value={c}>{c === "All" ? t(lang, "extAllCategories") : c}</option>
         ))}
       </select>
       <div className="seg" role="tablist" aria-label="Extension filter" style={{ flexWrap: "wrap" }}>
@@ -174,11 +183,11 @@ export default function ExtensionsPanel(props: ExtensionsPanelProps) {
 
       <div className="row" style={{ flexWrap: "wrap" }}>
         <button className="btn small" onClick={() => fileRef.current?.click()}>
-          Install from file…
+          {t(lang, "extInstallFromFile")}
         </button>
-        <button className="btn small" onClick={props.onInstallUrl}>Install from URL…</button>
-        <button className="btn small" onClick={props.onCreateExtension}>Create Extension</button>
-        <button className="btn small" onClick={props.onPackageExtension}>Package Extension</button>
+        <button className="btn small" onClick={props.onInstallUrl}>{t(lang, "extInstallFromUrl")}</button>
+        <button className="btn small" onClick={props.onCreateExtension}>{t(lang, "extCreate")}</button>
+        <button className="btn small" onClick={props.onPackageExtension}>{t(lang, "extPackage")}</button>
         <input
           ref={fileRef}
           type="file"
@@ -192,15 +201,13 @@ export default function ExtensionsPanel(props: ExtensionsPanelProps) {
         />
       </div>
       <p className="muted" style={{ margin: 0, fontSize: ".78rem" }}>
-        .whyext packages and JSON manifests install fully. VS Code .vsix / theme / snippet
-        imports apply declarative contributions only (themes, snippets, languages) — VS Code
-        code extensions are not compatible with WHYTRL Code&apos;s API.
+        {t(lang, "extInstallNote")}
       </p>
 
       {visible.length === 0 && (
         <div className="empty-state">
           <Icon name="extensions" size={34} />
-          <p>No extensions match your search.</p>
+          <p>{t(lang, "extNoMatch")}</p>
         </div>
       )}
       {visible.map((row) => (
@@ -216,27 +223,109 @@ export default function ExtensionsPanel(props: ExtensionsPanelProps) {
   );
 }
 
-function StateBadge({ row, active }: { row: Row; active: boolean }) {
+const REASON_LABELS: Record<string, { en: string; bn: string }> = {
+  nodeApi: { en: "needs Node.js/desktop APIs (not in a browser sandbox)", bn: "Node.js/desktop API লাগে (browser sandbox-এ নেই)" },
+  nativeBinary: { en: "native binary cannot run in a browser", bn: "native binary browser-এ চলতে পারে না" },
+  tooLarge: { en: "too large to store in this browser", bn: "এই browser-এ রাখার জন্য খুব বড়" },
+  moduleMissing: { en: "required module is not bundled in the package", bn: "প্রয়োজনীয় module package-এ নেই" },
+  fileMissing: { en: "file not found in the package", bn: "package-এ file পাওয়া যায়নি" },
+  invalidFile: { en: "file could not be parsed", bn: "file পড়া যায়নি" },
+  codeCannotRun: { en: "extension code cannot run here", bn: "extension-এর code এখানে চলতে পারে না" },
+  network: { en: "network stays blocked without declared capability + consent", bn: "ঘোষিত capability ও সম্মতি ছাড়া network বন্ধ থাকবে" },
+  debugger: { en: "debugger API is not available", bn: "debugger API নেই" },
+  tasks: { en: "task API is not available", bn: "task API নেই" },
+  scm: { en: "source-control API is not available", bn: "source-control API নেই" },
+  authentication: { en: "authentication API is not available", bn: "authentication API নেই" },
+  notebooks: { en: "notebook API is not available", bn: "notebook API নেই" },
+  testController: { en: "test controller API is not available", bn: "test controller API নেই" },
+  chatApi: { en: "chat/language-model API is not available", bn: "chat/language-model API নেই" },
+  webview: { en: "webviews cannot run in this editor", bn: "এই editor-এ webview চলতে পারে না" },
+  treeView: { en: "tree views are not rendered (views show text content)", bn: "tree view দেখানো হয় না (view-তে লেখা দেখায়)" },
+  terminal: { en: "extension terminals are not available", bn: "extension terminal নেই" },
+  languageProvider: { en: "language providers (completion/hover/diagnostics) are not wired", bn: "language provider (completion/hover/diagnostics) যুক্ত নয়" },
+  fsWrite: { en: "workspace files are read-only for extensions", bn: "extension-এর জন্য workspace file শুধু পড়া যায়" },
+  fsProvider: { en: "file-system providers are not available", bn: "file-system provider নেই" },
+  uriHandler: { en: "URI handlers are not available", bn: "URI handler নেই" },
+  grammarHighlight: { en: "TextMate highlighting does not run; WHYTRL Code uses its own highlighter", bn: "TextMate highlighting চলে না; WHYTRL Code নিজের highlighter ব্যবহার করে" },
+  menuUnsupported: { en: "this menu is not rendered in WHYTRL Code", bn: "এই menu WHYTRL Code-এ দেখানো হয় না" },
+  viewContainer: { en: "custom view containers become sidebar views", bn: "custom view container sidebar view হয়ে যায়" },
+  configType: { en: "only string/number/boolean settings are supported", bn: "শুধু string/number/boolean setting সমর্থিত" },
+  contributionUnsupported: { en: "this contribution area is not supported", bn: "এই contribution ক্ষেত্র সমর্থিত নয়" },
+  activationUnsupported: { en: "this activation event never fires here", bn: "এই activation event এখানে কখনো ঘটে না" },
+};
+
+export function CompatBadge({ lang, report }: { lang: UiLang; report?: ExtCompatReport }) {
+  if (!report) return null;
+  return (
+    <span className="badge-pill" title={t(lang, `extCompat_${report.level}`)}>
+      {t(lang, "extCompat")}: {t(lang, `extCompat_${report.level}`).split(" — ")[0]}
+    </span>
+  );
+}
+
+function CompatReport({ lang, report }: { lang: UiLang; report: ExtCompatReport }) {
+  const bn = lang === "bn";
+  return (
+    <div>
+      <h4 style={{ margin: "0 0 .3rem" }}>{t(lang, "extCompat")}</h4>
+      <p className="muted" style={{ margin: "0 0 .4rem", fontSize: ".83rem" }}>
+        {t(lang, `extCompat_${report.level}`)}
+      </p>
+      {report.applied.length > 0 && (
+        <>
+          <div className="muted" style={{ fontSize: ".82rem", fontWeight: 600 }}>
+            {t(lang, "extCompatApplied")}
+          </div>
+          <ul className="muted" style={{ margin: "0 0 .4rem", paddingLeft: "1.1rem", fontSize: ".83rem" }}>
+            {report.applied.map((entry, i) => (
+              <li key={i}>{entry.area}: {entry.detail}</li>
+            ))}
+          </ul>
+        </>
+      )}
+      {report.skipped.length > 0 && (
+        <>
+          <div className="muted" style={{ fontSize: ".82rem", fontWeight: 600 }}>
+            {t(lang, "extCompatSkipped")}
+          </div>
+          <ul className="muted" style={{ margin: 0, paddingLeft: "1.1rem", fontSize: ".83rem" }}>
+            {report.skipped.map((entry, i) => (
+              <li key={i}>
+                {entry.detail}
+                {entry.reason && REASON_LABELS[entry.reason]
+                  ? ` — ${bn ? REASON_LABELS[entry.reason].bn : REASON_LABELS[entry.reason].en}`
+                  : ""}
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </div>
+  );
+}
+
+function StateBadge({ row, active, lang = "en" }: { row: Row; active: boolean; lang?: UiLang }) {
   if (!row.installedExt) {
     return (
       row.gallery?.recommended ? (
-        <span className="badge-pill recommended"><Icon name="star" size={12} /> Recommended</span>
+        <span className="badge-pill recommended"><Icon name="star" size={12} /> {t(lang, "extRecommended")}</span>
       ) : (
-        <span className="badge-pill">Not installed</span>
+        <span className="badge-pill">{t(lang, "extNotInstalled")}</span>
       )
     );
   }
-  if (!row.installedExt.enabled) return <span className="badge-pill"><Icon name="circle" size={11} /> Disabled</span>;
+  if (!row.installedExt.enabled) return <span className="badge-pill"><Icon name="circle" size={11} /> {t(lang, "extDisabled")}</span>;
   return (
     <span className="badge-pill on">
-      <Icon name="dot" size={9} /> Enabled{active ? " · active" : ""}
-      {updateAvailable(row.installedExt) ? " · update available" : ""}
+      <Icon name="dot" size={9} /> {t(lang, "extEnabled")}{active ? ` · ${t(lang, "extActive")}` : ""}
+      {updateAvailable(row.installedExt) ? ` · ${t(lang, "extUpdateAvailable")}` : ""}
     </span>
   );
 }
 
 function ActionButtons({
   row,
+  lang = "en",
   onInstallGallery,
   onSetEnabled,
   onUninstall,
@@ -246,17 +335,17 @@ function ActionButtons({
   if (!ext) {
     return row.gallery ? (
       <button className="btn primary small" onClick={() => onInstallGallery(row.gallery!)}>
-        Install
+        {t(lang, "extInstall")}
       </button>
     ) : null;
   }
   return (
     <span className="row" style={{ flexWrap: "wrap" }}>
       {updateAvailable(ext) && (
-        <button className="btn primary small" onClick={() => onUpdate(ext.id)}>Update</button>
+        <button className="btn primary small" onClick={() => onUpdate(ext.id)}>{t(lang, "extUpdate")}</button>
       )}
       <button className="btn small" onClick={() => onSetEnabled(ext.id, !ext.enabled)}>
-        {ext.enabled ? "Disable" : "Enable"}
+        {ext.enabled ? t(lang, "extDisable") : t(lang, "extEnable")}
       </button>
       <button
         className="btn small"
@@ -266,7 +355,7 @@ function ActionButtons({
           }
         }}
       >
-        Uninstall
+        {t(lang, "extUninstall")}
       </button>
     </span>
   );
@@ -279,6 +368,7 @@ function ExtensionCard({
   ...props
 }: { row: Row; active: boolean; onOpen: () => void } & ExtensionsPanelProps) {
   const m = row.manifest;
+  const lang: UiLang = props.lang ?? "en";
   return (
     <div className="row ext-card" style={{ alignItems: "flex-start", gap: ".75rem", padding: ".55rem .4rem", borderRadius: 10 }}>
       <ExtIcon name={m.displayName ?? m.name} size={42} />
@@ -293,7 +383,8 @@ function ExtensionCard({
           {m.displayName ?? m.name}
         </button>{" "}
         <span style={{ fontSize: ".78rem" }}>
-          <StateBadge row={row} active={active} />
+          <StateBadge row={row} active={active} lang={lang} />{" "}
+          <CompatBadge lang={lang} report={m.compat} />
         </span>
         <div className="muted" style={{ fontSize: ".8rem" }}>
           {m.publisher} · v{m.version}
@@ -317,6 +408,7 @@ function ExtensionDetails({
 }: { row: Row; active: boolean; onBack: () => void } & ExtensionsPanelProps) {
   const m = row.manifest;
   const ext = row.installedExt;
+  const lang: UiLang = props.lang ?? "en";
   const c = m.contributes ?? {};
   const permissions = permissionsOf(m);
   const contributionLines: string[] = [
@@ -336,7 +428,7 @@ function ExtensionDetails({
   return (
     <div className="pad scroll" style={{ display: "flex", flexDirection: "column", gap: ".7rem" }}>
       <button className="btn small" style={{ alignSelf: "flex-start" }} onClick={onBack}>
-        <Icon name="arrow-left" size={14} /> Extensions
+        <Icon name="arrow-left" size={14} /> {t(lang, "extensions")}
       </button>
       <div className="row" style={{ alignItems: "flex-start", gap: ".6rem" }}>
         <ExtIcon name={m.displayName ?? m.name} size={54} />
@@ -349,31 +441,33 @@ function ExtensionDetails({
           </div>
           <div className="muted" style={{ fontSize: ".85rem" }}>{m.description}</div>
           <div style={{ fontSize: ".8rem", marginTop: ".2rem" }}>
-            <StateBadge row={row} active={active} />
-            {ext && <span className="muted"> · source: {ext.source}</span>}
+            <StateBadge row={row} active={active} lang={lang} />{" "}
+            <CompatBadge lang={lang} report={m.compat} />
+            {ext && <span className="muted"> · {t(lang, "extSource")}: {ext.source}</span>}
           </div>
         </div>
       </div>
       <ActionButtons row={row} onConfig={onConfig} {...props} />
 
       <div className="muted" style={{ fontSize: ".82rem", lineHeight: 1.7 }}>
-        <div>Categories: {m.categories?.join(", ") || "—"}</div>
-        <div>Engines: whytrl {m.engines?.whytrl ?? "(any)"}</div>
+        <div>{t(lang, "extCategories")}: {m.categories?.join(", ") || "—"}</div>
         <div>
-          Type: {isCode
-            ? "Code extension (sandboxed Web Worker host)"
-            : "Declarative (no code runs)"}
+          Engines: whytrl {m.engines?.whytrl ?? "(any)"}
+          {m.engines?.vscode ? ` · vscode ${m.engines.vscode}` : ""}
         </div>
+        <div>{isCode ? t(lang, "extTypeCode") : t(lang, "extTypeDeclarative")}</div>
         <div>
-          Activation: {m.activationEvents?.length ? m.activationEvents.join(", ") : "—"}
+          {t(lang, "extActivation")}: {m.activationEvents?.length ? m.activationEvents.join(", ") : "—"}
         </div>
       </div>
 
+      {m.compat && <CompatReport lang={lang} report={m.compat} />}
+
       <div>
-        <h4 style={{ margin: "0 0 .3rem" }}>Permissions</h4>
+        <h4 style={{ margin: "0 0 .3rem" }}>{t(lang, "extPermissions")}</h4>
         {permissions.length === 0 ? (
           <p className="muted" style={{ margin: 0 }}>
-            None — declarative contributions only.
+            {t(lang, "extNoPermissions")}
           </p>
         ) : (
           <ul className="muted" style={{ margin: 0, paddingLeft: "1.1rem", fontSize: ".83rem" }}>
@@ -385,9 +479,9 @@ function ExtensionDetails({
       </div>
 
       <div>
-        <h4 style={{ margin: "0 0 .3rem" }}>Contributions</h4>
+        <h4 style={{ margin: "0 0 .3rem" }}>{t(lang, "extContributions")}</h4>
         {contributionLines.length === 0 ? (
-          <p className="muted" style={{ margin: 0 }}>Built-in behavior pack.</p>
+          <p className="muted" style={{ margin: 0 }}>{t(lang, "extBuiltInPack")}</p>
         ) : (
           <ul className="muted" style={{ margin: 0, paddingLeft: "1.1rem", fontSize: ".83rem" }}>
             {contributionLines.map((line, i) => (
@@ -400,7 +494,7 @@ function ExtensionDetails({
       {ext && c.configuration?.properties && (
         <div>
           <h4 style={{ margin: "0 0 .3rem" }}>
-            Settings{c.configuration.title ? ` — ${c.configuration.title}` : ""}
+            {t(lang, "extSettings")}{c.configuration.title ? ` — ${c.configuration.title}` : ""}
           </h4>
           {Object.entries(c.configuration.properties).map(([key, prop]) => {
             const value = configValue(ext, key);

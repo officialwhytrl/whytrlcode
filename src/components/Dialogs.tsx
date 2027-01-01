@@ -14,7 +14,7 @@ export function AboutDialog({ lang = "en", onClose }: { lang?: UiLang; onClose: 
           <LogoMark size={34} />
           <span>
             WHYTRL Code
-            <small>{t(lang, "productTagline")} · v3.5.1</small>
+            <small>{t(lang, "productTagline")} · v3.6.0</small>
           </span>
         </div>
         <p>
@@ -24,7 +24,7 @@ export function AboutDialog({ lang = "en", onClose }: { lang?: UiLang; onClose: 
             <>WHYTRL Code is a code editor by <b>WHYTRL</b> (Why Technology And Research Labs) — built to ask <i>why</i> and <i>how</i>, in English and Bangla.</>
           )}
         </p>
-        <h3>{bn ? "v3.5.1-এ ঠিক করা" : "Fixed in v3.5.1"}</h3>
+        <h3>{bn ? "v3.6.0-এ ঠিক করা" : "Fixed in v3.6.0"}</h3>
         <ul style={{ lineHeight: 1.7 }}>
           {bn ? (
             <>

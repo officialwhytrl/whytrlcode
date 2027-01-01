@@ -371,10 +371,10 @@ describe("collectContributions", () => {
 /* ------------------------------------------------------------------ */
 
 describe("GALLERY", () => {
-  it("has exactly 15 extensions: 9 builtin packs + 6 recommended", () => {
-    expect(GALLERY).toHaveLength(15);
+  it("has exactly 17 extensions: 9 builtin packs + 8 recommended", () => {
+    expect(GALLERY).toHaveLength(17);
     expect(GALLERY.filter((e) => e.builtin)).toHaveLength(9);
-    expect(GALLERY.filter((e) => e.recommended)).toHaveLength(6);
+    expect(GALLERY.filter((e) => e.recommended)).toHaveLength(8);
   });
 
   it("preserves the 9 existing pack names", () => {
@@ -847,8 +847,8 @@ describe("parseExtensionPackage (.whyext)", () => {
   });
 });
 
-describe("parseExtensionPackage (.vsix declarative import)", () => {
-  it("imports themes/snippets/languages and strips code with a warning", async () => {
+describe("parseExtensionPackage (.vsix compatibility import)", () => {
+  it("imports themes/snippets/languages and reports Node code as skipped", async () => {
     const vsixManifest = {
       name: "cool-theme-pack",
       publisher: "someone",
@@ -869,7 +869,10 @@ describe("parseExtensionPackage (.vsix declarative import)", () => {
     };
     const bytes = createZip([
       { path: "extension/package.json", content: JSON.stringify(vsixManifest) },
-      { path: "extension/out/extension.js", content: "vscode code that must not run" },
+      {
+        path: "extension/out/extension.js",
+        content: "const fs = require('fs'); exports.activate = () => fs.readFileSync('x');",
+      },
       {
         path: "extension/themes/cool-dark.json",
         content: JSON.stringify({
@@ -904,8 +907,15 @@ describe("parseExtensionPackage (.vsix declarative import)", () => {
     expect(result.pkg.manifest.main).toBeUndefined();
     expect(result.pkg.manifest.activationEvents).toEqual([]);
     expect(result.pkg.manifest.engines?.whytrl).toBe(`^${EXT_API_VERSION}`);
-    expect(result.warnings.some((w) => w.includes("not compatible"))).toBe(true);
-    expect(result.warnings.some((w) => w.includes("commands"))).toBe(true);
+    expect(result.pkg.compat?.level).toBe("declarative");
+    expect(result.pkg.compat?.codeRuns).toBe(false);
+    expect(
+      result.pkg.compat?.skipped.some((entry) => entry.reason === "nodeApi"),
+    ).toBe(true);
+    expect(
+      result.pkg.compat?.skipped.some((entry) => entry.area === "commands"),
+    ).toBe(true);
+    expect(result.warnings.some((w) => w.includes("Not every VS Code extension"))).toBe(true);
 
     const contributes = result.pkg.manifest.contributes ?? {};
     expect(contributes.commands).toBeUndefined();
@@ -935,7 +945,7 @@ describe("parseExtensionPackage (.vsix declarative import)", () => {
     expect(result.pkg.readme).toContain("Cool Theme Pack");
   });
 
-  it("rejects a code-only .vsix with a clear error", async () => {
+  it("rejects a Node-only code .vsix with a clear compatibility error", async () => {
     const bytes = createZip([
       {
         path: "extension/package.json",
@@ -948,7 +958,10 @@ describe("parseExtensionPackage (.vsix declarative import)", () => {
           contributes: { commands: [{ command: "x.go", title: "Go" }] },
         }),
       },
-      { path: "extension/out/extension.js", content: "code" },
+      {
+        path: "extension/out/extension.js",
+        content: "const cp = require('child_process'); exports.activate = () => cp.exec('ls');",
+      },
     ]);
     const result = await parseExtensionPackage(toArrayBuffer(bytes), "code-only.vsix");
     expect(result.ok).toBe(false);

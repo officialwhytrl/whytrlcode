@@ -9,7 +9,7 @@ formatter/rename/references/folding/multi-cursor, a test runner, rich
 file views, tasks/automations, line comments, share-by-link, a shortcuts
 editor, and a Bangla UI option. v3.1 turned the v3.0 built-in extension
 packs into a real extension system: the built-in WHYTRL Extension
-Gallery (15 extensions), third-party `.whyext` packages installable from
+Gallery (17 extensions), third-party `.whyext` packages installable from
 file/URL, a `package.json`-style manifest with contribution points and
 lazy activation events, and a sandboxed Web Worker extension host with a
 permissions consent prompt — see the
@@ -82,7 +82,7 @@ editor once cloud sync exists.
 ### 6. Hosted extension gallery and richer extension API
 
 The extension system itself shipped in v3.1: the built-in WHYTRL
-Extension Gallery (15 extensions, including the 9 former v3.0 packs),
+Extension Gallery (17 extensions, including the 9 former v3.0 packs and 2 VS Code API samples),
 third-party `.whyext` packages installable from file or URL, declarative
 VS Code theme/snippet/language import (VS Code *code* extensions are not
 compatible — different API and host), and a sandboxed Web Worker host

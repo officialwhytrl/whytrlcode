@@ -12,7 +12,7 @@ const file = (path: string, content = ""): WorkspaceNode => ({
   content,
 });
 
-describe("v3.5.1 decideRunAction — one decision for every Run entry point", () => {
+describe("v3.6.0 decideRunAction — one decision for every Run entry point", () => {
   it("runs JavaScript and Python in the browser", () => {
     expect(decideRunAction("script.js")).toEqual({ kind: "javascript" });
     expect(decideRunAction("src/app.mjs")).toEqual({ kind: "javascript" });
@@ -43,7 +43,7 @@ describe("v3.5.1 decideRunAction — one decision for every Run entry point", ()
   });
 });
 
-describe("v3.5.1 countProblems — badge and status bar always agree", () => {
+describe("v3.6.0 countProblems — badge and status bar always agree", () => {
   const p = (severity: Problem["severity"]): Problem => ({
     nodeId: "x",
     path: "script.js",
@@ -78,7 +78,7 @@ describe("v3.5.1 countProblems — badge and status bar always agree", () => {
   });
 });
 
-describe("v3.5.1 run strings — language purity", () => {
+describe("v3.6.0 run strings — language purity", () => {
   const keys = [
     "previewOpened",
     "runInfoCss",
@@ -94,7 +94,7 @@ describe("v3.5.1 run strings — language purity", () => {
       expect(STRINGS.en[key]).not.toMatch(/[ঀ-৿]/);
       expect(STRINGS.bn[key]).toMatch(/[ঀ-৿]/);
     }
-    expect(STRINGS.en.welcomeFoot).toContain("v3.5.1");
-    expect(STRINGS.bn.welcomeFoot).toContain("v3.5.1");
+    expect(STRINGS.en.welcomeFoot).toContain("v3.6.0");
+    expect(STRINGS.bn.welcomeFoot).toContain("v3.6.0");
   });
 });

@@ -62,7 +62,7 @@ describe("v3.5 professional chrome", () => {
       expect(STRINGS.bn[key].length).toBeGreaterThan(0);
       expect(/[\u0980-\u09FF]/.test(STRINGS.en[key])).toBe(false);
     }
-    expect(STRINGS.en.welcomeFoot).toContain("v3.5.1");
+    expect(STRINGS.en.welcomeFoot).toContain("v3.6.0");
     expect(STRINGS.en.askAssistant).toContain("FIDARAR AI");
     expect(JSON.stringify(STRINGS)).not.toContain("WHYTRL AI");
   });

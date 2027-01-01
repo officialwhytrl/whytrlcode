@@ -4,13 +4,16 @@ import { extId, type ExtManifest } from "./extManifest";
  * The WHYTRL Extension Gallery: first-party extensions published by WHYTRL
  * and bundled with WHYTRL Code. This is not a marketplace — there are no
  * download counts, ratings or third-party listings, and nothing here is
- * fetched from the VS Code Marketplace (WHYTRL Code extensions use the
- * WHYTRL Code API, not the VS Code API).
+ * fetched from the VS Code Marketplace (Marketplace terms restrict
+ * Marketplace extensions in other editors).
  *
  * The nine `builtin` entries are the feature packs that shipped with
  * WHYTRL Code 3.0, now expressed as real extension manifests with real
- * contributions. The six `recommended` entries are new in 3.1; five of
- * them carry real extension-host code in `main`.
+ * contributions. Six `recommended` entries arrived in 3.1, and v3.6 adds
+ * two samples written against the VS Code API (`require("vscode")`)
+ * running on the compatibility shim — 17 gallery extensions in total.
+ * Not every VS Code extension can run here (Node/native/language-server/
+ * debugger extensions cannot); see extCompat.ts.
  */
 
 export interface GalleryExtension {
@@ -971,7 +974,237 @@ module.exports = { activate: activate };
 `,
 );
 
-/** All gallery extensions: the 9 built-in packs, then the 6 new ones. */
+
+/* ------------------------------------------------------------------ */
+/* VS Code API samples (v3.6): written against require("vscode"),      */
+/* running on the compatibility shim in the sandboxed host.            */
+/* ------------------------------------------------------------------ */
+
+const wordCounterVscode = recommended(
+  {
+    name: "word-counter-vscode",
+    displayName: "Word Counter (VS Code API)",
+    description:
+      "Counts words, lines and characters in the active editor. Written against the VS Code API (require(\"vscode\")) and running on WHYTRL Code's compatibility shim.",
+    categories: ["Productivity"],
+    icon: "🔢",
+    main: "./main.js",
+    activationEvents: ["onCommand:wordCounter.count"],
+    capabilities: ["editor.read", "ui.message", "storage"],
+    contributes: {
+      commands: [
+        { command: "wordCounter.count", title: "Count Words in File", category: "Word Counter" },
+        { command: "wordCounter.selection", title: "Count Words in Selection", category: "Word Counter" },
+      ],
+      keybindings: [{ command: "wordCounter.count", key: "ctrl+alt+w" }],
+      configuration: {
+        title: "Word Counter",
+        properties: {
+          "wordCounter.showStatusBar": {
+            type: "boolean",
+            default: true,
+            description: "Show the word count in the status bar after counting.",
+          },
+        },
+      },
+    },
+  },
+  [
+    "# Word Counter (VS Code API)",
+    "",
+    "A sample extension written exactly like a VS Code extension:",
+    "`const vscode = require(\"vscode\")`, `vscode.commands.registerCommand`,",
+    "`vscode.window.activeTextEditor`, `vscode.workspace.getConfiguration`,",
+    "`vscode.window.createStatusBarItem`.",
+    "",
+    "WHYTRL Code runs it on its **vscode API compatibility shim** in the",
+    "sandboxed extension host — proof that simple VS Code-style extensions",
+    "work here. Not every VS Code extension can: ones needing Node/desktop",
+    "APIs, native binaries, language servers or debuggers cannot run in a",
+    "browser editor, and Marketplace terms restrict Marketplace extensions",
+    "in other editors.",
+    "",
+    "Commands: **Count Words in File** (`Ctrl+Alt+W`) and",
+    "**Count Words in Selection**.",
+  ].join("\n"),
+  String.raw`
+const vscode = require("vscode");
+
+function countWords(text) {
+  const trimmed = String(text || "").trim();
+  if (!trimmed) return 0;
+  return trimmed.split(/\s+/).length;
+}
+
+function activate(context) {
+  const status = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Right, 100);
+  context.subscriptions.push(status);
+
+  const report = async function (label, text) {
+    const words = countWords(text);
+    const lines = text ? String(text).split(/\r?\n/).length : 0;
+    const chars = String(text || "").length;
+    const summary = label + ": " + words + " word(s), " + lines + " line(s), " + chars + " character(s).";
+    const show = vscode.workspace.getConfiguration("wordCounter").get("showStatusBar", true);
+    if (show) {
+      status.text = words + " words";
+      status.tooltip = summary;
+      await status.show();
+    }
+    const picked = await vscode.window.showInformationMessage(summary, "Copy summary");
+    if (picked === "Copy summary") {
+      await vscode.env.clipboard.writeText(summary);
+    }
+    return summary;
+  };
+
+  context.subscriptions.push(
+    vscode.commands.registerCommand("wordCounter.count", async function () {
+      const editor = vscode.window.activeTextEditor;
+      if (!editor) {
+        await vscode.window.showWarningMessage("Word Counter: no active editor.");
+        return;
+      }
+      await report(editor.document.fileName || "File", editor.document.getText());
+    })
+  );
+  context.subscriptions.push(
+    vscode.commands.registerCommand("wordCounter.selection", async function () {
+      const editor = vscode.window.activeTextEditor;
+      if (!editor) {
+        await vscode.window.showWarningMessage("Word Counter: no active editor.");
+        return;
+      }
+      await report("Selection", editor.document.getText(editor.selection));
+    })
+  );
+}
+
+exports.activate = activate;
+module.exports = { activate: activate };
+`,
+);
+
+const lineToolsVscode = recommended(
+  {
+    name: "line-tools-vscode",
+    displayName: "Line Tools (VS Code API)",
+    description:
+      "Sort lines, remove duplicate lines and change case of the selection. Written against the VS Code API (require(\"vscode\")) and running on WHYTRL Code's compatibility shim.",
+    categories: ["Formatters", "Productivity"],
+    icon: "↕️",
+    main: "./main.js",
+    activationEvents: ["onCommand:lineTools.sort", "onCommand:lineTools.transform"],
+    capabilities: ["editor.read", "editor.write", "ui.message"],
+    contributes: {
+      commands: [
+        { command: "lineTools.sort", title: "Sort Lines in Selection", category: "Line Tools" },
+        { command: "lineTools.dedupe", title: "Remove Duplicate Lines in Selection", category: "Line Tools" },
+        { command: "lineTools.transform", title: "Transform Selection Case…", category: "Line Tools" },
+      ],
+      menus: {
+        "editor/title": [{ command: "lineTools.sort" }],
+      },
+    },
+  },
+  [
+    "# Line Tools (VS Code API)",
+    "",
+    "Another VS Code-style sample: `vscode.window.activeTextEditor`,",
+    "`editor.edit(...)` with `vscode.Range`, `vscode.window.showQuickPick`,",
+    "and an output channel — all through WHYTRL Code's **vscode API",
+    "compatibility shim** in the sandboxed host.",
+    "",
+    "Select some lines, then run **Sort Lines in Selection**,",
+    "**Remove Duplicate Lines in Selection**, or",
+    "**Transform Selection Case…** from the command palette.",
+  ].join("\n"),
+  String.raw`
+const vscode = require("vscode");
+
+function selectionRange(editor) {
+  const sel = editor.selection;
+  if (sel && !sel.isEmpty) return sel;
+  const doc = editor.document;
+  return new vscode.Range(
+    new vscode.Position(0, 0),
+    doc.positionAt(doc.getText().length)
+  );
+}
+
+async function replaceSelection(transform, label) {
+  const editor = vscode.window.activeTextEditor;
+  if (!editor) {
+    await vscode.window.showWarningMessage("Line Tools: no active editor.");
+    return;
+  }
+  const range = selectionRange(editor);
+  const before = editor.document.getText(range);
+  const after = transform(before);
+  if (after === before) {
+    await vscode.window.showInformationMessage("Line Tools: nothing to change.");
+    return;
+  }
+  const ok = await editor.edit(function (builder) {
+    builder.replace(range, after);
+  });
+  if (ok) {
+    const channel = vscode.window.createOutputChannel("Line Tools");
+    await channel.appendLine(label + " applied to " + (editor.document.fileName || "file") + ".");
+  }
+}
+
+function activate(context) {
+  context.subscriptions.push(
+    vscode.commands.registerCommand("lineTools.sort", function () {
+      return replaceSelection(function (text) {
+        return text.split(/\r?\n/).sort(function (a, b) {
+          return a.localeCompare(b);
+        }).join("\n");
+      }, "Sort lines");
+    })
+  );
+  context.subscriptions.push(
+    vscode.commands.registerCommand("lineTools.dedupe", function () {
+      return replaceSelection(function (text) {
+        const seen = {};
+        return text.split(/\r?\n/).filter(function (line) {
+          if (seen[line]) return false;
+          seen[line] = true;
+          return true;
+        }).join("\n");
+      }, "Remove duplicate lines");
+    })
+  );
+  context.subscriptions.push(
+    vscode.commands.registerCommand("lineTools.transform", async function () {
+      const picked = await vscode.window.showQuickPick(
+        [
+          { label: "UPPERCASE", description: "Shout the selection" },
+          { label: "lowercase", description: "Quiet the selection" },
+          { label: "Title Case", description: "Capitalize Each Word" },
+        ],
+        { placeHolder: "Transform selection to…" }
+      );
+      if (!picked) return;
+      const transforms = {
+        "UPPERCASE": function (t) { return t.toUpperCase(); },
+        "lowercase": function (t) { return t.toLowerCase(); },
+        "Title Case": function (t) {
+          return t.toLowerCase().replace(/\b\w/g, function (ch) { return ch.toUpperCase(); });
+        },
+      };
+      await replaceSelection(transforms[picked.label], picked.label);
+    })
+  );
+}
+
+exports.activate = activate;
+module.exports = { activate: activate };
+`,
+);
+
+/** All gallery extensions: 9 built-in packs, 6 from 3.1, 2 VS Code API samples. */
 export const GALLERY: GalleryExtension[] = [
   formatter,
   lintPlus,
@@ -988,6 +1221,8 @@ export const GALLERY: GalleryExtension[] = [
   jsonTools,
   markdownTools,
   gitHelper,
+  wordCounterVscode,
+  lineToolsVscode,
 ];
 
 /**

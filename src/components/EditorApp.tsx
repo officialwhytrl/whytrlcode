@@ -212,6 +212,10 @@ export default function EditorApp() {
   const runTestsRef = useRef<() => void>(() => {});
   const showViewRef = useRef<(v: SidebarView) => void>(() => {});
   const openNodeRef = useRef<(node: WorkspaceNode) => void>(() => {});
+  const langRef = useRef<UiLang>("en");
+  const runExtCommandRef = useRef<
+    (extId: string, command: string) => Promise<void>
+  >(async () => {});
   const importInputRef = useRef<HTMLInputElement>(null);
   const settingsInputRef = useRef<HTMLInputElement>(null);
   const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
@@ -414,7 +418,7 @@ export default function EditorApp() {
     () => checkWorkspace(nodes, { lintPlus: extOn("lint-plus") }),
     [nodes, extOn],
   );
-  // One counting rule everywhere (v3.5.1): info notes never inflate
+  // One counting rule everywhere (v3.6.0): info notes never inflate
   // the badge/status counts — see countProblems.
   const problemCounts = countProblems(problems);
   const errorCount = problemCounts.errors;
@@ -480,10 +484,34 @@ export default function EditorApp() {
   nodesRef.current = nodes;
   activeNodeRef.current = activeNode;
   installedRef.current = installedExts;
+  langRef.current = lang;
 
   const extLog = useCallback((extIdValue: string, line: string) => {
     setOutput((prev) => [...prev.slice(-300), `[${extIdValue}] ${line}`]);
   }, []);
+
+  const editorSnapshot = useCallback(() => {
+    const active = activeNodeRef.current;
+    const ta = textareaRef.current;
+    const docOf = (n: WorkspaceNode) => ({
+      path: n.path,
+      languageId: languageOf(n.path).toLowerCase().replace("c++", "cpp"),
+      text: n.content ?? "",
+    });
+    return {
+      language: langRef.current,
+      active: active ? docOf(active) : null,
+      selectionStart: ta ? ta.selectionStart : 0,
+      selectionEnd: ta ? ta.selectionEnd : 0,
+      documents: nodesRef.current.filter((n) => n.type === "file").map(docOf),
+    };
+  }, []);
+
+  // Keep extension workers' vscode.window.activeTextEditor in sync.
+  useEffect(() => {
+    if (!loaded) return;
+    hostRef.current?.broadcastEditorState(editorSnapshot());
+  }, [loaded, activeNode, cursor, nodes, editorSnapshot]);
 
   const getHost = useCallback((): ExtensionHost => {
     if (hostRef.current) return hostRef.current;
@@ -504,11 +532,13 @@ export default function EditorApp() {
           flash(String(args.message ?? ""));
           extLog(extIdValue, `ERROR: ${String(args.message ?? "")}`);
           return null;
-        case "window.showInputBox":
+        case "window.showInputBox": {
+          const options = (args.options ?? args) as Record<string, unknown>;
           return window.prompt(
-            String(args.prompt ?? "Input"),
-            String(args.placeHolder ?? ""),
+            String(options.prompt ?? options.title ?? "Input"),
+            String(options.value ?? options.placeHolder ?? ""),
           );
+        }
         case "editor.getSelection": {
           if (!active || !ta) return "";
           return (active.content ?? "").slice(ta.selectionStart, ta.selectionEnd);
@@ -591,13 +621,132 @@ export default function EditorApp() {
           const ext = installedRef.current.find((e) => e.id === extIdValue);
           return ext ? configValue(ext, String(args.key ?? "")) ?? null : null;
         }
+        case "window.showWarningMessage":
+          flash(String(args.message ?? ""));
+          extLog(extIdValue, `WARNING: ${String(args.message ?? "")}`);
+          return null;
+        case "window.showMessage": {
+          const message = String(args.message ?? "");
+          const items = Array.isArray(args.items)
+            ? args.items.map((i) => String(i))
+            : [];
+          extLog(extIdValue, message);
+          if (items.length === 0) {
+            flash(message);
+            return null;
+          }
+          const choice = window.prompt(
+            `${message}\n\n${items.map((item, i) => `${i + 1}. ${item}`).join("\n")}\n\n${t(langRef.current, "extChooseNumber")}`,
+            "1",
+          );
+          if (choice === null) return null;
+          const index = Number.parseInt(choice, 10) - 1;
+          return items[index] ?? null;
+        }
+        case "window.showQuickPick": {
+          const items = Array.isArray(args.items)
+            ? (args.items as { label?: string; description?: string }[])
+            : [];
+          if (items.length === 0) return null;
+          const options = (args.options ?? {}) as { placeHolder?: string };
+          const choice = window.prompt(
+            `${options.placeHolder ?? t(langRef.current, "extChoose")}\n\n${items
+              .map(
+                (item, i) =>
+                  `${i + 1}. ${item.label ?? ""}${item.description ? ` — ${item.description}` : ""}`,
+              )
+              .join("\n")}\n\n${t(langRef.current, "extChooseNumber")}`,
+            "1",
+          );
+          if (choice === null) return null;
+          const index = Number.parseInt(choice, 10) - 1;
+          return index >= 0 && index < items.length ? index : null;
+        }
+        case "editor.snapshot":
+          return editorSnapshot();
+        case "editor.applyEdits": {
+          const node = findNode(nodesRef.current, String(args.path ?? ""));
+          if (!node || node.type !== "file") throw new Error("No such file in workspace");
+          const ops = (Array.isArray(args.ops) ? args.ops : []) as {
+            start: number;
+            end: number;
+            text: string;
+          }[];
+          let text = node.content ?? "";
+          for (const op of [...ops].sort((a, b) => b.start - a.start)) {
+            text = text.slice(0, op.start) + String(op.text ?? "") + text.slice(op.end);
+          }
+          setNodes((prev) => updateContent(prev, node.id, text));
+          return null;
+        }
+        case "editor.openFile": {
+          const node = findNode(nodesRef.current, String(args.path ?? ""));
+          if (!node || node.type !== "file") throw new Error("No such file in workspace");
+          openNodeRef.current(node);
+          return null;
+        }
+        case "commands.execute": {
+          const command = String(args.command ?? "");
+          const owner = installedRef.current.find((e) =>
+            (e.manifest.contributes?.commands ?? []).some(
+              (c) => c.command === command,
+            ),
+          );
+          if (!owner) throw new Error(`Command "${command}" is not registered.`);
+          await runExtCommandRef.current(owner.id, command);
+          return null;
+        }
+        case "commands.list":
+          return installedRef.current
+            .filter((e) => e.enabled)
+            .flatMap((e) =>
+              (e.manifest.contributes?.commands ?? []).map((c) => c.command),
+            );
+        case "configuration.all": {
+          const ext = installedRef.current.find((e) => e.id === extIdValue);
+          if (!ext) return {};
+          const out: Record<string, unknown> = {};
+          for (const key of Object.keys(
+            ext.manifest.contributes?.configuration?.properties ?? {},
+          )) {
+            out[key] = configValue(ext, key) ?? null;
+          }
+          return { ...out, ...ext.config };
+        }
+        case "configuration.set":
+          setInstalledExts((prev) =>
+            setExtensionConfig(prev, extIdValue, String(args.key ?? ""), args.value),
+          );
+          return null;
+        case "storage.all": {
+          const ext = installedRef.current.find((e) => e.id === extIdValue);
+          return ext ? { ...ext.storage } : {};
+        }
+        case "env.clipboardWrite":
+          try {
+            await navigator.clipboard.writeText(String(args.text ?? ""));
+          } catch {
+            extLog(extIdValue, "Clipboard write was blocked by the browser.");
+          }
+          return null;
+        case "env.clipboardRead":
+          try {
+            return await navigator.clipboard.readText();
+          } catch {
+            return "";
+          }
+        case "env.openExternal": {
+          const uri = String(args.uri ?? "");
+          if (/^https?:\/\//i.test(uri)) window.open(uri, "_blank", "noopener");
+          return null;
+        }
         default:
           throw new Error(`Unknown WHYTRL API method: ${method}`);
       }
     };
     hostRef.current = new ExtensionHost(handler, extLog);
     return hostRef.current;
-  }, [flash, extLog]);
+  }, [flash, extLog, editorSnapshot]);
 
   const ensureActivated = useCallback(
     async (ext: InstalledExtension): Promise<boolean> => {
@@ -620,7 +769,13 @@ export default function EditorApp() {
         }
         setInstalledExts((prev) => markConsented(prev, ext.id));
       }
-      const result = await host.activate({ id: ext.id, main: ext.main! });
+      const result = await host.activate({
+        id: ext.id,
+        main: ext.main!,
+        files: ext.files,
+        entryPath: ext.entryPath,
+        allowNetwork: (ext.manifest.capabilities ?? []).includes("network"),
+      });
       setActiveExtIds(host.activeIds());
       if (!result.ok) {
         flash(`Extension ${ext.id} failed to activate: ${result.error ?? "unknown error"}`);
@@ -698,6 +853,8 @@ export default function EditorApp() {
     },
     [ensureActivated, getHost, flash, extLog],
   );
+
+  runExtCommandRef.current = runExtCommand;
 
   const handleInstallGallery = useCallback(
     (gallery: GalleryExtension) => {
@@ -1100,7 +1257,7 @@ export default function EditorApp() {
   /* ---------- run & preview ---------- */
   const runNode = useCallback(
     (node: WorkspaceNode) => {
-      // Single decision for every Run entry point (v3.5.1).
+      // Single decision for every Run entry point (v3.6.0).
       const action = decideRunAction(node.path);
       if (action.kind === "preview") {
         // HTML/Markdown: Run opens the live preview directly — never a
@@ -1839,6 +1996,7 @@ export default function EditorApp() {
             )}
             {view === "extensions" && (
               <ExtensionsPanel
+                lang={lang}
                 installed={installedExts}
                 activeIds={activeExtIds}
                 onInstallGallery={handleInstallGallery}
@@ -2176,7 +2334,7 @@ export default function EditorApp() {
 
       {!zen && (
         <footer className="statusbar">
-          <span className="status-brand"><LogoMark size={16} /> WHYTRL Code v3.5.1</span>
+          <span className="status-brand"><LogoMark size={16} /> WHYTRL Code v3.6.0</span>
           <button onClick={() => showView("source")} title="Local source control">
             <Icon name="branch" size={14} /> {changes.length} {t(lang, changes.length === 1 ? "change" : "changes")}
           </button>

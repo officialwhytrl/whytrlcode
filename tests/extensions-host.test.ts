@@ -38,13 +38,18 @@ describe("buildWorkerSource", () => {
   });
 
   it("has no DOM access", () => {
-    expect(source).not.toContain("document.");
+    // editor.document is the vscode shim's document object, not the DOM.
     expect(source).not.toContain("window.document");
+    expect(source).not.toContain("document.createElement");
+    expect(source).not.toContain("document.querySelector");
+    expect(source).not.toContain("document.body");
   });
 
-  it("only allows require('whytrl')", () => {
+  it("allows require('whytrl') and require('vscode'), blocks Node modules", () => {
     expect(source).toContain("name === 'whytrl'");
+    expect(source).toContain("name === 'vscode'");
     expect(source).toContain("Cannot find module");
+    expect(source).toContain("Node.js module");
   });
 });
 
@@ -327,7 +332,8 @@ describe("ExtensionHost with a fake Worker", () => {
       main: "const fs = require('fs'); exports.activate = () => {};",
     });
     expect(badRequire.ok).toBe(false);
-    expect(badRequire.error).toContain('require("whytrl")');
+    expect(badRequire.error).toContain("Node.js module");
+    expect(badRequire.error).toContain("not available in WHYTRL Code");
     expect(host.activeIds()).toEqual([]);
   });
 

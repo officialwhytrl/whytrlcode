@@ -10,9 +10,42 @@ No installation is required to use the editor itself; this repository holds
 its standalone codebase (Next.js 15 + TypeScript + React 19, with no other
 runtime dependencies).
 
-Current version: **3.5.1**
+Current version: **3.6.0**
 
 **Live:** https://whytrl-code.vercel.app — open it in your browser, no install needed.
+
+## What's new in v3.6
+
+- **VS Code extension compatibility, honestly scoped** — can every VS Code
+  extension be added here? No: many need Node/desktop APIs, native
+  binaries, language servers or debuggers, and Marketplace terms restrict
+  Marketplace extensions in other editors, so WHYTRL Code never fetches
+  from the Marketplace. What genuinely works now does:
+  - **`.vsix` import with a compatibility report** — themes, snippets,
+    languages (+ basic language configuration), grammars (association
+    only; TextMate highlighting does not run), keybindings,
+    commands/menus/views declarations and configuration defaults are
+    applied; everything skipped is listed with its reason before you
+    install, and the report stays on the extension's details page.
+  - **`vscode` API shim** — simple VS Code-style code extensions
+    (`require("vscode")`) run sandboxed in the Web Worker host:
+    `window.showInformationMessage/showWarningMessage/showErrorMessage/
+    showInputBox/showQuickPick`, `window.activeTextEditor` with
+    `document`/`selection`/`edit()`, `commands.registerCommand/
+    executeCommand`, `workspace.getConfiguration`, `workspaceFolders`,
+    `textDocuments`, `findFiles`, read-only `workspace.fs`, output
+    channels, status bar items, `env` basics, and `Uri`/`Position`/
+    `Range`/`Selection` value classes. Relative `require()` resolves
+    from package files. Unsupported APIs (debugger, tasks, webviews,
+    language providers, Node modules…) fail with a clear message in the
+    Output panel, never a crash. Permission consent is unchanged, and
+    network stays blocked unless an extension declares the `network`
+    capability and you consent.
+  - **Gallery grows to 17** with two VS Code API samples — **Word
+    Counter (VS Code API)** and **Line Tools (VS Code API)** — written
+    exactly like VS Code extensions, proving the shim end to end.
+  - The Extensions view is now fully English in EN mode and fully Bangla
+    in Bangla mode, with a compatibility badge and report per extension.
 
 ## Fixed in v3.5.1
 
@@ -210,10 +243,12 @@ contributes.
 A real extension system, new in v3.1:
 
 - **WHYTRL Extension Gallery** built into the editor (**Ctrl+Shift+X**):
-  15 extensions — the 9 former built-in packs (Formatter, Lint Plus,
+  17 extensions — the 9 former built-in packs (Formatter, Lint Plus,
   React/Python/C++ Snippets, Themes Plus with Ocean/Rose, বাংলা UI,
   GitHub Import, Test Runner) plus FIDARAR AI Prompt Pack, Bangla
-  Snippets, TODO Tools, JSON Tools, Markdown Tools, and Git Helper.
+  Snippets, TODO Tools, JSON Tools, Markdown Tools, Git Helper, and two
+  VS Code API samples (Word Counter, Line Tools) running on the
+  `vscode` API shim.
   Search, browse categories, filter Installed/Enabled/Disabled/
   Recommended, and open a details page (README, activation events,
   contributions, permissions) with Install/Enable/Disable/Uninstall/
@@ -234,13 +269,16 @@ A real extension system, new in v3.1:
 - **Build your own:** Create Extension scaffolds an extension into your
   workspace (`extensions/<name>/`); Package Extension exports it as a
   `.whyext` file to share.
-- **VS Code import, honestly scoped:** importing a `.vsix`, theme JSON,
-  or snippet JSON applies only *declarative* contributions (themes,
-  snippets, languages). VS Code code extensions are **not compatible**
-  with WHYTRL Code's API/host, and there is no VS Code Marketplace
-  access. A hosted WHYTRL Gallery for publishing is planned, not
-  available yet — today the Gallery is built in and sharing is by
-  file/URL.
+- **VS Code import, honestly scoped:** importing a `.vsix` you supply
+  applies declarative contributions (themes, snippets, languages,
+  grammars, keybindings, commands/menus/views, configuration) and runs
+  simple code extensions on the `vscode` API shim, with a compatibility
+  report before install. Not every VS Code extension can run in a
+  browser editor (Node/native/language-server/debugger extensions
+  cannot), and there is no VS Code Marketplace access — Marketplace
+  terms restrict Marketplace extensions in other editors. A hosted
+  WHYTRL Gallery for publishing is planned, not available yet — today
+  the Gallery is built in and sharing is by file/URL.
 
 See the [extension developer guide](docs/extensions.md) for the
 manifest reference, contribution points, activation events, the full
@@ -394,7 +432,22 @@ Email: [officialwhytrl@gmail.com](mailto:officialwhytrl@gmail.com)
 **WHYTRL Code** হলো WHYTRL (Why Technology And Research Labs)-এর একটি
 প্রোডাক্ট — ব্রাউজারেই চলা একটি কোড এডিটর। এই রিপোজিটরিতে এর স্বতন্ত্র
 কোডবেস আছে (Next.js 15 + TypeScript + React 19, অন্য কোনো runtime
-dependency নেই)। বর্তমান সংস্করণ: **3.5.1**।
+dependency নেই)। বর্তমান সংস্করণ: **3.6.0**।
+
+**v3.6-এ নতুন:** VS Code extension সামঞ্জস্য, সৎভাবে বলা — সব VS Code
+extension কি এখানে যোগ করা যায়? না: অনেকের Node/desktop API, native
+binary, language server বা debugger লাগে, আর Marketplace-এর শর্ত অন্য
+editor-এ Marketplace extension ব্যবহার সীমিত করে, তাই WHYTRL Code কখনো
+Marketplace থেকে কিছু আনে না। যা সত্যিই কাজ করে তা এখন করে: নিজের
+দেওয়া `.vsix` file import করলে theme, snippet, language, grammar,
+keybinding, command/menu/view ঘোষণা আর configuration default প্রযোজ্য
+হয়; সহজ code extension `vscode` API shim-এ sandbox করা Web Worker-এ
+চলে (message/input/quick-pick, active editor edit, command,
+configuration, output channel, status bar ইত্যাদি); যা বাদ যায় তা
+কারণসহ compatibility report-এ install-এর আগেই দেখা যায়। Gallery-তে
+এখন ১৭টি extension, যার মধ্যে দুটি VS Code API sample (Word Counter,
+Line Tools)। Extensions view EN মোডে পুরোপুরি English, বাংলা মোডে
+বাংলায়।
 
 **v3.5.1-এ ঠিক করা:** HTML/Markdown ফাইলে **Run** চাপলেই এখন live
 প্রিভিউ খোলে, আর "Preview ব্যবহার করুন" বার্তা দেখে থামতে হয় না।
@@ -468,10 +521,11 @@ model নয়); Tab গ্রহণ, Esc বাতিল। মার্জ �
 - **JavaScript debugger** — breakpoint, step, watch, variables;
   **test runner** (`*.test.js`), tasks ও automations
 - **Extensions (v3.1-এ নতুন)** — এডিটরের ভেতরেই **WHYTRL Extension
-  Gallery** (**Ctrl+Shift+X**): মোট ১৫টি extension — আগের ৯টি built-in
+  Gallery** (**Ctrl+Shift+X**): মোট ১৭টি extension — আগের ৯টি built-in
   pack (Formatter, Lint Plus, React/Python/C++ Snippets, Themes Plus,
   বাংলা UI, GitHub Import, Test Runner) আর নতুন FIDARAR AI Prompt Pack,
-  Bangla Snippets, TODO Tools, JSON Tools, Markdown Tools, Git Helper।
+  Bangla Snippets, TODO Tools, JSON Tools, Markdown Tools, Git Helper,
+  আর দুটি VS Code API sample (Word Counter, Line Tools)।
   Search, category, Installed/Enabled/Disabled/Recommended filter,
   details page (README, activation event, contribution, permission) সহ
   Install/Enable/Disable/Uninstall/Update করা যায়; installed state
@@ -482,9 +536,11 @@ model নয়); Tab গ্রহণ, Esc বাতিল। মার্জ �
   languages/views/configuration contribution point সহ। Code extension
   চলে sandboxed Web Worker-এ (DOM/Node নেই), permission consent prompt-এর
   পর, async `whytrl` API দিয়ে। নিজে extension বানাতে Create Extension
-  scaffold আর Package Extension (`.whyext` export) আছে। VS Code থেকে
-  import করলে শুধু declarative theme/snippet/language আসে — VS Code-এর
-  code extension WHYTRL Code-এ চলে না, Marketplace access-ও নেই।
+  scaffold আর Package Extension (`.whyext` export) আছে। নিজের দেওয়া
+  `.vsix` import করলে declarative contribution প্রযোজ্য হয় আর সহজ code
+  extension `vscode` API shim-এ চলে, compatibility report-সহ; সব VS Code
+  extension browser editor-এ চলতে পারে না (Node/native/language-server/
+  debugger-ওয়ালা গুলো পারে না), Marketplace access-ও নেই।
   Hosted Gallery এখনো পরিকল্পনায়; আপাতত Gallery built-in আর sharing
   ফাইল/URL দিয়ে। বিস্তারিত: [docs/extensions.md](docs/extensions.md)
 - Rich view: JSON tree, CSV table, ছবি preview, Markdown rendered edit,
