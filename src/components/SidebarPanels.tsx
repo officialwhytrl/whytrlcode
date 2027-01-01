@@ -10,7 +10,7 @@ import {
 import type { LineComment } from "@/lib/share";
 import { t, type UiLang } from "@/lib/i18n";
 import { Icon } from "./icons";
-import type { Problem } from "@/lib/problems";
+import { countProblems, type Problem } from "@/lib/problems";
 import type { ReferenceGroup } from "@/lib/symbols";
 import { searchWorkspace, type SearchMatch } from "@/lib/search";
 import {
@@ -126,7 +126,17 @@ export function ProblemsPanel({
     <>
       <h3>{t(lang, "problems")}</h3>
       <div className="scroll">
-        {problems.length === 0 && (<div className="empty-state"><Icon name="check" size={30} /><p>No problems detected.</p></div>)}
+        {countProblems(problems).total === 0 && (
+          <div className="empty-state">
+            <Icon name="check" size={30} />
+            <p>
+              {t(lang, "noProblems")}
+              {countProblems(problems).infos > 0
+                ? ` ${countProblems(problems).infos} ${t(lang, "infoNotes")}.`
+                : ""}
+            </p>
+          </div>
+        )}
         {problems.map((p, i) => (
           <button key={i} className="result-row" onClick={() => onOpen(p)}>
             <span className={p.severity === "error" ? "err" : p.severity === "warning" ? "warn-t" : "muted"}>

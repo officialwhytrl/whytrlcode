@@ -56,15 +56,15 @@ import {
   type KeyAction,
 } from "@/lib/keybindings";
 import { outlineOf } from "@/lib/outline";
-import { checkWorkspace, type Problem } from "@/lib/problems";
+import { checkWorkspace, countProblems, type Problem } from "@/lib/problems";
 import { findColors, isImagePath } from "@/lib/richViews";
-import { isPythonPath, runPython } from "@/lib/pythonRunner";
+import { runPython } from "@/lib/pythonRunner";
 import {
   isStandaloneDisplay,
   registerServiceWorker,
   type BeforeInstallPromptEvent,
 } from "@/lib/pwa";
-import { buildHtmlPreview, canPreview, canRunJavaScript, markdownToHtml, runJavaScript } from "@/lib/run";
+import { buildHtmlPreview, canPreview, decideRunAction, markdownToHtml, runJavaScript } from "@/lib/run";
 import {
   SETTINGS_SYNC_FILENAME,
   buildSettingsExport,
@@ -414,7 +414,11 @@ export default function EditorApp() {
     () => checkWorkspace(nodes, { lintPlus: extOn("lint-plus") }),
     [nodes, extOn],
   );
-  const errorCount = problems.filter((p) => p.severity === "error").length;
+  // One counting rule everywhere (v3.5.1): info notes never inflate
+  // the badge/status counts — see countProblems.
+  const problemCounts = countProblems(problems);
+  const errorCount = problemCounts.errors;
+  const warningCount = problemCounts.warnings;
   const changes = useMemo(() => computeChanges(nodes, scBase), [nodes, scBase]);
   const extraSnippets = useMemo(
     () =>
@@ -1096,13 +1100,24 @@ export default function EditorApp() {
   /* ---------- run & preview ---------- */
   const runNode = useCallback(
     (node: WorkspaceNode) => {
+      // Single decision for every Run entry point (v3.5.1).
+      const action = decideRunAction(node.path);
+      if (action.kind === "preview") {
+        // HTML/Markdown: Run opens the live preview directly — never a
+        // dead-end message telling the user to press something else.
+        openNode(node);
+        setPreviewOpen(true);
+        setOutput([`▶ ${node.path} — ${t(lang, "previewOpened")}`]);
+        setOutputError(undefined);
+        return;
+      }
       setBottomOpen(true);
       setBottomTab("output");
-      if (canRunJavaScript(node.path)) {
+      if (action.kind === "javascript") {
         const result = runJavaScript(node.content ?? "");
         setOutput([`▶ ${node.path}`, ...result.lines]);
         setOutputError(result.error);
-      } else if (isPythonPath(node.path)) {
+      } else if (action.kind === "python") {
         if (pythonRunning) {
           flash("Python is already running — wait for it to finish.");
           return;
@@ -1124,21 +1139,17 @@ export default function EditorApp() {
             setOutputError(result.error);
           })
           .finally(() => setPythonRunning(false));
-      } else if (["cpp", "cc", "cxx"].includes(extensionOf(node.path))) {
-        setOutput([
-          `${node.path}: C++ is edit-only in the browser for now.`,
-          "Download the file (Download action in Explorer) and compile it locally:",
-          `  g++ ${baseName(node.path)} -o main && ./main`,
-        ]);
-        setOutputError(undefined);
       } else {
-        setOutput([
-          `${node.path}: JavaScript and Python can run in the browser. Use Preview for HTML/Markdown.`,
-        ]);
+        // Friendly information only — never an error, never a problem.
+        const lines = [`▶ ${node.path}`, t(lang, `runInfo${action.reason === "cpp" ? "Cpp" : action.reason === "css" ? "Css" : action.reason === "json" ? "Json" : "Generic"}`)];
+        if (action.reason === "cpp") {
+          lines.push(`  g++ ${baseName(node.path)} -o main && ./main`);
+        }
+        setOutput(lines);
         setOutputError(undefined);
       }
     },
-    [pythonRunning, lang, flash],
+    [pythonRunning, lang, flash, openNode],
   );
 
   const previewNode = useMemo(() => {
@@ -1439,7 +1450,7 @@ export default function EditorApp() {
         run: () => openNode(n),
       }));
     return [
-      { id: "run", label: "Run current file", hint: "JavaScript/Python → Output", run: () => activeNode && runNode(activeNode) },
+      { id: "run", label: "Run current file", hint: "JS/Python → Output · HTML/Markdown → Preview", run: () => activeNode && runNode(activeNode) },
       { id: "debug", label: "Open debugger", hint: keybindings.debug, run: () => showView("debug") },
       { id: "inline", label: "Inline edit selection (AI/local)", hint: keybindings.inlineEdit, run: openInlineEdit },
       { id: "agent", label: "Open FIDARAR AI (Ask / Plan / Agent)", run: () => showView("assistant") },
@@ -2150,6 +2161,7 @@ export default function EditorApp() {
               output={output}
               outputError={outputError}
               problems={problems}
+              lang={lang}
               onAction={handleTerminalAction}
               onOpenProblem={openProblem}
               onClose={() => setBottomOpen(false)}
@@ -2164,13 +2176,13 @@ export default function EditorApp() {
 
       {!zen && (
         <footer className="statusbar">
-          <span className="status-brand"><LogoMark size={16} /> WHYTRL Code v3.5</span>
+          <span className="status-brand"><LogoMark size={16} /> WHYTRL Code v3.5.1</span>
           <button onClick={() => showView("source")} title="Local source control">
             <Icon name="branch" size={14} /> {changes.length} {t(lang, changes.length === 1 ? "change" : "changes")}
           </button>
           <button onClick={() => { setBottomOpen(true); setBottomTab("problems"); }} aria-label={t(lang, "problems")}>
             <span className={errorCount > 0 ? "status-err" : "status-ok"}><Icon name="error" size={14} /> {errorCount}</span>
-            <span className={problems.some((p) => p.severity === "warning") ? "status-warn" : undefined}><Icon name="warning" size={14} /> {problems.filter((p) => p.severity === "warning").length}</span>
+            <span className={warningCount > 0 ? "status-warn" : undefined}><Icon name="warning" size={14} /> {warningCount}</span>
           </button>
           <span className="hide-mobile">{t(lang, "autoSaveOn")}</span>
           {extStatusItems.map((item) => (

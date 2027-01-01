@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import { executeCommand, type TerminalAction } from "@/lib/terminal";
-import type { Problem } from "@/lib/problems";
+import { countProblems, type Problem } from "@/lib/problems";
+import { t, type UiLang } from "@/lib/i18n";
 import type { WorkspaceNode } from "@/lib/types";
 import { Icon, type IconName } from "./icons";
 
@@ -15,6 +16,7 @@ interface Props {
   output: string[];
   outputError?: string;
   problems: Problem[];
+  lang?: UiLang;
   onAction: (action: TerminalAction) => void;
   onOpenProblem: (problem: Problem) => void;
   onClose: () => void;
@@ -82,12 +84,19 @@ export default function BottomPanel(props: Props) {
         }}
       />
       <div className="bottom-tabs">
-        {(["terminal", "output", "problems"] as BottomTab[]).map((t) => (
-          <button key={t} className={props.tab === t ? "active" : ""} onClick={() => props.onTabChange(t)}>
-            <Icon name={t === "terminal" ? "terminal" : t === "output" ? "output" : "problems"} size={14} />
-            {t}{t === "problems" && props.problems.length > 0 ? ` (${props.problems.length})` : ""}
-          </button>
-        ))}
+        {(() => {
+          // Badge counts errors+warnings only (v3.5.1) so it always
+          // agrees with the status bar; info notes are listed below
+          // but never inflate the number.
+          const counts = countProblems(props.problems);
+          const lang = props.lang ?? "en";
+          return (["terminal", "output", "problems"] as BottomTab[]).map((tab) => (
+            <button key={tab} className={props.tab === tab ? "active" : ""} onClick={() => props.onTabChange(tab)}>
+              <Icon name={tab === "terminal" ? "terminal" : tab === "output" ? "output" : "problems"} size={14} />
+              {t(lang, tab)}{tab === "problems" && counts.total > 0 ? ` (${counts.total})` : ""}
+            </button>
+          ));
+        })()}
         <span style={{ flex: 1 }} />
         <button className="panel-close" onClick={props.onClose} aria-label="Close panel"><Icon name="close" size={15} /></button>
       </div>
@@ -124,7 +133,7 @@ export default function BottomPanel(props: Props) {
       {props.tab === "output" && (
         <div className="output-out" ref={outRef}>
           {props.output.length === 0 && !props.outputError ? (
-            <span className="muted">Output will appear here. Open a JavaScript or Python file and press Run.</span>
+            <span className="muted">{t(props.lang ?? "en", "outputHint")}</span>
           ) : (
             props.output.join("\n")
           )}
@@ -134,9 +143,18 @@ export default function BottomPanel(props: Props) {
 
       {props.tab === "problems" && (
         <div className="output-out" ref={outRef} style={{ fontFamily: "inherit" }}>
-          {props.problems.length === 0
-            ? "No problems detected in the workspace."
-            : props.problems.map((p, i) => (
+          {props.problems.length === 0 ? (
+            t(props.lang ?? "en", "noProblems")
+          ) : (
+            <>
+              {countProblems(props.problems).total === 0 &&
+                countProblems(props.problems).infos > 0 && (
+                  <p className="muted" style={{ margin: ".2rem 0 .5rem" }}>
+                    {t(props.lang ?? "en", "noProblems")} {countProblems(props.problems).infos}{" "}
+                    {t(props.lang ?? "en", "infoNotes")}.
+                  </p>
+                )}
+              {props.problems.map((p, i) => (
                 <button
                   key={i}
                   className="result-row"
@@ -148,6 +166,8 @@ export default function BottomPanel(props: Props) {
                   {p.path}:{p.line} — {p.message} <span className="muted">({p.source})</span>
                 </button>
               ))}
+            </>
+          )}
         </div>
       )}
     </div>

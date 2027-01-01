@@ -14,7 +14,7 @@ export function AboutDialog({ lang = "en", onClose }: { lang?: UiLang; onClose: 
           <LogoMark size={34} />
           <span>
             WHYTRL Code
-            <small>{t(lang, "productTagline")} · v3.5</small>
+            <small>{t(lang, "productTagline")} · v3.5.1</small>
           </span>
         </div>
         <p>
@@ -24,6 +24,22 @@ export function AboutDialog({ lang = "en", onClose }: { lang?: UiLang; onClose: 
             <>WHYTRL Code is a code editor by <b>WHYTRL</b> (Why Technology And Research Labs) — built to ask <i>why</i> and <i>how</i>, in English and Bangla.</>
           )}
         </p>
+        <h3>{bn ? "v3.5.1-এ ঠিক করা" : "Fixed in v3.5.1"}</h3>
+        <ul style={{ lineHeight: 1.7 }}>
+          {bn ? (
+            <>
+              <li>HTML/Markdown ফাইলে Run চাপলেই এখন live প্রিভিউ খোলে — আর &quot;Preview ব্যবহার করুন&quot; বার্তা দেখে থামতে হয় না</li>
+              <li>Problems-এর সংখ্যা সব জায়গায় এক: তথ্যমূলক নোট (console.log, TODO) আর সমস্যা হিসেবে গণনা হয় না</li>
+              <li>CSS/JSON/C++ ফাইলে Run চাপলে বন্ধুসুলভ ব্যাখ্যা আসে, ভুল হিসেবে নয়</li>
+            </>
+          ) : (
+            <>
+              <li>Run on an HTML/Markdown file now opens the live preview directly — no more dead-end &quot;use Preview&quot; message</li>
+              <li>Problem counts agree everywhere: info notes (console.log, TODO) no longer inflate the PROBLEMS badge</li>
+              <li>Run on CSS/JSON/C++ shows a friendly explanation, never an error</li>
+            </>
+          )}
+        </ul>
         <h3>{bn ? "v3.5-এ নতুন" : "What's new in v3.5"}</h3>
         <ul style={{ lineHeight: 1.7 }}>
           {bn ? (

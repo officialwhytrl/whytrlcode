@@ -1,4 +1,5 @@
 import { createFile, createFolder, findNode, normalizePath } from "./fileTree";
+import { decideRunAction } from "./run";
 import { baseName, parentPath, THEMES, type ThemeId, type WorkspaceNode } from "./types";
 
 export type TerminalAction =
@@ -19,7 +20,7 @@ export const TERMINAL_HELP = [
   "  ls [folder]        list files",
   "  cat <file>         print a file",
   "  open <file>        open a file in the editor",
-  "  run <file>         run a JavaScript or Python file (Output panel)",
+  "  run <file>         run JS/Python (Output), open HTML/Markdown preview",
   "  python <file>      run a Python file (Pyodide, in-browser)",
   "  touch <file>       create an empty file",
   "  mkdir <folder>     create a folder",
@@ -82,7 +83,17 @@ export function executeCommand(input: string, nodes: WorkspaceNode[]): TerminalR
       if (!node || node.type !== "file") {
         return { lines: [`run: ${path || "(no file)"}: not found`], actions: [] };
       }
-      return { lines: [`Running ${path}…`], actions: [{ type: "run", path }] };
+      const action = decideRunAction(path);
+      return {
+        lines: [
+          action.kind === "preview"
+            ? `Opening live preview for ${path}…`
+            : action.kind === "info"
+              ? `${path} does not run in the browser — see Output for details.`
+              : `Running ${path}…`,
+        ],
+        actions: [{ type: "run", path }],
+      };
     }
     case "touch": {
       const r = createFile(nodes, path);

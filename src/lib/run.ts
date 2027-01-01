@@ -120,3 +120,31 @@ export function canRun(path: string): boolean {
 export function canRunJavaScript(path: string): boolean {
   return ["js", "mjs"].includes(extensionOf(path));
 }
+
+/**
+ * What pressing Run should do for a file (v3.5.1). One decision used by
+ * every entry point — header button, command palette, terminal `run`,
+ * automations — so they can never disagree:
+ * - javascript / python: execute in the browser, output to Output panel
+ * - preview: HTML/Markdown open the live Preview directly (never a
+ *   dead-end "use Preview" message)
+ * - info: anything else gets a friendly explanation in Output; it is
+ *   information, never a problem/error
+ */
+export type RunAction =
+  | { kind: "javascript" }
+  | { kind: "python" }
+  | { kind: "preview" }
+  | { kind: "info"; reason: "cpp" | "css" | "json" | "generic" };
+
+export function decideRunAction(path: string): RunAction {
+  const ext = extensionOf(path);
+  if (ext === "js" || ext === "mjs") return { kind: "javascript" };
+  if (ext === "py") return { kind: "python" };
+  if (ext === "html" || ext === "htm" || ext === "md") return { kind: "preview" };
+  if (ext === "cpp" || ext === "cc" || ext === "cxx" || ext === "c" || ext === "h" || ext === "hpp")
+    return { kind: "info", reason: "cpp" };
+  if (ext === "css") return { kind: "info", reason: "css" };
+  if (ext === "json") return { kind: "info", reason: "json" };
+  return { kind: "info", reason: "generic" };
+}

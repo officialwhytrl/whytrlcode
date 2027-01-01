@@ -160,6 +160,33 @@ export function checkWorkspace(nodes: WorkspaceNode[], options: CheckOptions = {
   return nodes.flatMap((n) => checkFile(n, options));
 }
 
+export interface ProblemCounts {
+  errors: number;
+  warnings: number;
+  infos: number;
+  /** Errors + warnings only — the number every badge/status shows. */
+  total: number;
+}
+
+/**
+ * Single counting rule for the bottom-panel PROBLEMS badge, the status
+ * bar and the activity badge (v3.5.1): informational notes (TODO,
+ * console.log, trailing whitespace) are listed in Problems but never
+ * inflate the count, so "PROBLEMS (2)" can no longer sit next to a
+ * status bar showing 0 errors / 0 warnings.
+ */
+export function countProblems(problems: Problem[]): ProblemCounts {
+  let errors = 0;
+  let warnings = 0;
+  let infos = 0;
+  for (const p of problems) {
+    if (p.severity === "error") errors += 1;
+    else if (p.severity === "warning") warnings += 1;
+    else infos += 1;
+  }
+  return { errors, warnings, infos, total: errors + warnings };
+}
+
 function stripStringsAndComments(content: string, ext: string): string {
   let out = content.replace(/\/\*[\s\S]*?\*\//g, (m) => m.replace(/[^\n]/g, " "));
   if (ext === "py") {

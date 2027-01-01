@@ -10,9 +10,24 @@ No installation is required to use the editor itself; this repository holds
 its standalone codebase (Next.js 15 + TypeScript + React 19, with no other
 runtime dependencies).
 
-Current version: **3.5**
+Current version: **3.5.1**
 
 **Live:** https://whytrl-code.vercel.app — open it in your browser, no install needed.
+
+## Fixed in v3.5.1
+
+- **Run opens the preview** — pressing **Run** on an HTML or Markdown
+  file now opens the live preview directly, instead of showing a
+  dead-end message telling you to use Preview. JavaScript and Python
+  still run to the Output panel; CSS, JSON, C++ and other types show a
+  friendly explanation there — information, never an error. Every Run
+  entry point (header button, command palette, terminal `run`,
+  automations) shares one decision, so they always agree.
+- **Problem counts agree** — informational notes (console.log, TODO,
+  trailing whitespace) are still listed in Problems but no longer
+  inflate the PROBLEMS badge, so it can no longer show (2) next to a
+  status bar reading 0 errors / 0 warnings. The badge, status bar and
+  activity indicator all count errors + warnings only.
 
 ## What's new in v3.5
 
@@ -379,7 +394,14 @@ Email: [officialwhytrl@gmail.com](mailto:officialwhytrl@gmail.com)
 **WHYTRL Code** হলো WHYTRL (Why Technology And Research Labs)-এর একটি
 প্রোডাক্ট — ব্রাউজারেই চলা একটি কোড এডিটর। এই রিপোজিটরিতে এর স্বতন্ত্র
 কোডবেস আছে (Next.js 15 + TypeScript + React 19, অন্য কোনো runtime
-dependency নেই)। বর্তমান সংস্করণ: **3.5**।
+dependency নেই)। বর্তমান সংস্করণ: **3.5.1**।
+
+**v3.5.1-এ ঠিক করা:** HTML/Markdown ফাইলে **Run** চাপলেই এখন live
+প্রিভিউ খোলে, আর "Preview ব্যবহার করুন" বার্তা দেখে থামতে হয় না।
+Problems-এর সংখ্যা সব জায়গায় এক — তথ্যমূলক নোট (console.log, TODO)
+আর সমস্যা হিসেবে গণনা হয় না, তাই status bar-এ 0/0 থাকলে PROBLEMS-এ
+আর (2) দেখাবে না। CSS/JSON/C++-এ Run চাপলে বন্ধুসুলভ ব্যাখ্যা আসে,
+ভুল হিসেবে নয়।
 
 **v3.5-এ নতুন:** পেশাদার ডিজাইন — সব emoji আইকন বদলে একই
 স্টাইলের SVG আইকন সেট (activity bar, ফাইলের ধরন অনুযায়ী আইকন, ট্যাব,
